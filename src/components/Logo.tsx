@@ -1,4 +1,5 @@
 import wasselLogo from 'figma:asset/1ccf434105a811706fd618a3b652ae052ecf47e1.png';
+import { motion } from 'motion/react';
 
 interface LogoProps {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -18,10 +19,18 @@ const sizeMap = {
 export function Logo({ size = 'sm', showText = true, className = '' }: LogoProps) {
   return (
     <div className={`flex items-center gap-2.5 ${className}`}>
-      <img 
+      <motion.img 
         src={wasselLogo} 
         alt="Wassel" 
         className={`${sizeMap[size]} w-auto drop-shadow-md`}
+        animate={{ 
+          rotate: 360 
+        }}
+        transition={{
+          duration: 20,
+          repeat: Infinity,
+          ease: "linear"
+        }}
       />
       {showText && (
         <div className="flex flex-col justify-center">

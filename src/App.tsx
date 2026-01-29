@@ -29,6 +29,7 @@ import { Header } from './components/Header';
 import { DriverEarnings } from './components/DriverEarnings';
 import { DisputeCenter } from './components/DisputeCenter';
 import { PaymentMethods } from './components/PaymentMethods';
+import { PaymentGateways } from './components/PaymentGateways';
 import { ScheduledTrips } from './components/ScheduledTrips';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 import { TermsOfService } from './components/legal/TermsOfService';
@@ -49,6 +50,10 @@ import { MedicalTransport } from './components/MedicalTransport';
 import { CarRentals } from './components/CarRentals';
 import { ShuttleService } from './components/ShuttleService';
 import { LuxuryRides } from './components/LuxuryRides';
+// Gift, Motorcycle, and Public Bus components
+import { GiftTransport } from './components/GiftTransport';
+import { MotorcycleRentals } from './components/MotorcycleRentals';
+import { PublicBus } from './components/PublicBus';
 
 function AppContent() {
   const { user, loading } = useAuth();
@@ -139,8 +144,10 @@ function AppContent() {
         return <BusinessAccounts />;
       case 'package-delivery': // Delivery
         return <PackageDelivery />;
-      case 'scooters': // Scooters
-        return <ScooterRentals />;
+      case 'scooters': // Scooters (now replaced with motorcycles)
+        return <MotorcycleRentals />;
+      case 'motorcycles': // Motorcycle Rentals
+        return <MotorcycleRentals />;
       case 'freight': // Freight
         return <FreightShipping />;
       case 'pets': // Pets
@@ -155,12 +162,20 @@ function AppContent() {
         return <ShuttleService />;
       case 'luxury': // Luxury Rides
         return <LuxuryRides />;
+      case 'gift-transport': // Gift Transport
+        return <GiftTransport />;
+      case 'gifts': // Gift Transport (alias)
+        return <GiftTransport />;
+      case 'public-bus': // Public Bus
+        return <PublicBus />;
       case 'driver-earnings':
         return <DriverEarnings />;
       case 'dispute-center':
         return <DisputeCenter />;
       case 'payment-methods':
         return <PaymentMethods />;
+      case 'payment-gateways':
+        return <PaymentGateways />;
       case 'scheduled-trips':
         return <ScheduledTrips />;
       case 'admin-dashboard':
@@ -206,6 +221,7 @@ function AppContent() {
           <Header
             onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)}
             onNavigate={setCurrentPage}
+            isSidebarOpen={isSidebarOpen}
           />
 
           <main className="flex-1 overflow-y-auto p-3 sm:p-6">

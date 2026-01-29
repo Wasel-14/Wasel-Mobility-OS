@@ -6,14 +6,17 @@ import { JourneyProgress } from './JourneyProgress';
 import { useNotifications } from '../hooks/useNotifications';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import { motion, AnimatePresence } from 'motion/react';
+import { BurgerMenu } from './BurgerMenu';
 
 interface HeaderProps {
   onMenuClick: () => void;
   onNavigate?: (page: string) => void;
+  isSidebarOpen?: boolean;
 }
 
-export function Header({ onMenuClick, onNavigate }: HeaderProps) {
+export function Header({ onMenuClick, onNavigate, isSidebarOpen = false }: HeaderProps) {
   const { unreadCount } = useNotifications();
   const { profile, updateProfile } = useAuth();
   const { language, setLanguage, t } = useLanguage();
@@ -112,18 +115,17 @@ export function Header({ onMenuClick, onNavigate }: HeaderProps) {
 
   return (
     <>
-      <header className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-3 sm:px-6 py-3 sm:py-4 sticky top-0 z-40">
+      <header className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl border-b border-gray-200/50 dark:border-gray-800/50 px-3 sm:px-6 py-3 sm:py-4 sticky top-0 z-40 shadow-sm">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 sm:gap-4">
-            <button
+            <BurgerMenu 
+              isOpen={isSidebarOpen}
               onClick={onMenuClick}
-              className="lg:hidden p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
+              className="lg:hidden"
+            />
             <Logo size="xs" showText={false} className="lg:hidden" />
             <div className="hidden sm:block">
-              <h1 className="text-gray-900 dark:text-white">Wassel</h1>
+              <h1 className="text-gray-900 dark:text-white font-semibold">Wassel</h1>
               <p className="text-sm text-gray-500 dark:text-gray-400">واصل</p>
             </div>
           </div>

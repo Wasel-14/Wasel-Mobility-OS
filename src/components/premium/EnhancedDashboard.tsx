@@ -25,7 +25,9 @@ import {
   Stethoscope,
   Key,
   Bus,
-  Crown
+  Crown,
+  Gift,
+  Sparkles
 } from 'lucide-react';
 import { PremiumCard, PremiumCardContent } from './PremiumCard';
 import { Button } from '../ui/button';
@@ -45,7 +47,7 @@ export function EnhancedDashboard({ onNavigate }: EnhancedDashboardProps) {
 
   const services = [
     { id: 'delivery', name: 'Delivery', icon: Package, color: 'from-blue-500 to-cyan-500' },
-    { id: 'scooters', name: 'Scooters', icon: Bike, color: 'from-green-400 to-emerald-600' },
+    { id: 'motorcycles', name: 'Motorcycles', icon: Bike, color: 'from-orange-500 to-red-600' },
     { id: 'freight', name: 'Freight', icon: Truck, color: 'from-slate-600 to-slate-800' },
     { id: 'carpool', name: 'Carpool', icon: Users, color: 'from-teal-500 to-teal-700' },
     { id: 'pets', name: 'Pets', icon: PawPrint, color: 'from-orange-400 to-red-500' },
@@ -53,7 +55,9 @@ export function EnhancedDashboard({ onNavigate }: EnhancedDashboardProps) {
     { id: 'medical', name: 'Medical', icon: Stethoscope, color: 'from-red-500 to-rose-700' },
     { id: 'rentals', name: 'Rentals', icon: Key, color: 'from-indigo-500 to-purple-600' },
     { id: 'shuttles', name: 'Shuttles', icon: Bus, color: 'from-blue-600 to-indigo-700' },
-    { id: 'luxury', name: 'Luxury', icon: Crown, color: 'from-amber-500 to-yellow-600' }
+    { id: 'luxury', name: 'Luxury', icon: Crown, color: 'from-amber-500 to-yellow-600' },
+    { id: 'gifts', name: 'Gifts', icon: Gift, color: 'from-pink-500 to-purple-600' },
+    { id: 'public-bus', name: 'Public Bus', icon: Bus, color: 'from-cyan-500 to-blue-600' },
   ];
 
   const recentTrips = [
@@ -78,7 +82,7 @@ export function EnhancedDashboard({ onNavigate }: EnhancedDashboardProps) {
   const getRouteForService = (serviceId: string) => {
     switch (serviceId) {
       case 'delivery': return 'package-delivery';
-      case 'scooters': return 'scooters';
+      case 'motorcycles': return 'motorcycles';
       case 'freight': return 'freight';
       case 'carpool': return 'carpool';
       case 'pets': return 'pets';
@@ -87,6 +91,8 @@ export function EnhancedDashboard({ onNavigate }: EnhancedDashboardProps) {
       case 'rentals': return 'car-rentals';
       case 'shuttles': return 'shuttle';
       case 'luxury': return 'luxury';
+      case 'gifts': return 'gifts';
+      case 'public-bus': return 'public-bus';
       default: return 'find-ride';
     }
   };
@@ -212,7 +218,7 @@ export function EnhancedDashboard({ onNavigate }: EnhancedDashboardProps) {
           <Button variant="ghost" className="text-[#008080]">View All</Button>
         </div>
         
-        <div className="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-10 gap-4">
+        <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
           {services.map((service, index) => (
             <motion.div
               key={service.id}

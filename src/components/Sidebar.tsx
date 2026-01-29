@@ -20,11 +20,14 @@ import {
   BellDot,
   BadgeCheck,
   Gift,
-  CircleX
+  CircleX,
+  Wallet
 } from 'lucide-react';
 import { Logo } from './Logo';
 import { Separator } from './ui/separator';
 import { useLanguage } from '../contexts/LanguageContext';
+import { motion, AnimatePresence } from 'motion/react';
+import { cn } from './ui/utils';
 
 interface SidebarProps {
   currentPage: string;
@@ -48,6 +51,7 @@ const accountMenuItems = [
   { id: 'profile', icon: UserCog },
   { id: 'analytics', icon: BarChart3 },
   { id: 'payments', icon: CreditCard },
+  { id: 'payment-gateways', icon: Wallet },
   { id: 'notifications', icon: BellDot },
   { id: 'verification', icon: BadgeCheck },
   { id: 'safety', icon: ShieldCheck },
@@ -59,100 +63,135 @@ const accountMenuItems = [
 export function Sidebar({ currentPage, onNavigate, isOpen, onClose }: SidebarProps) {
   const { t, language } = useLanguage();
 
+  const handleNavigate = (page: string) => {
+    onNavigate(page);
+    onClose();
+  };
+
   return (
     <>
       {/* Mobile overlay */}
-      {isOpen && (
-        <div 
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-          onClick={onClose}
-        />
-      )}
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3 }}
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden"
+            onClick={onClose}
+          />
+        )}
+      </AnimatePresence>
       
       {/* Sidebar */}
-      <aside className={`
-        fixed lg:static inset-y-0 ${language === 'ar' ? 'right-0' : 'left-0'} z-50
-        w-64 bg-white dark:bg-gray-900 border-${language === 'ar' ? 'l' : 'r'} border-gray-200 dark:border-gray-800
-        transform transition-transform duration-300 ease-in-out
-        ${isOpen ? 'translate-x-0' : language === 'ar' ? 'translate-x-full lg:translate-x-0' : '-translate-x-full lg:translate-x-0'}
-      `}>
+      <motion.aside
+        initial={false}
+        animate={{
+          [language === 'ar' ? 'right' : 'left']: isOpen ? 0 : language === 'ar' ? '100%' : '-100%',
+        }}
+        transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+        className={cn(
+          "fixed lg:static inset-y-0 z-50 w-64",
+          "bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl",
+          "border-gray-200/50 dark:border-gray-800/50",
+          "shadow-2xl lg:shadow-none",
+          language === 'ar' ? 'border-l lg:border-l' : 'border-r lg:border-r',
+          "lg:translate-x-0 lg:bg-white lg:dark:bg-gray-900"
+        )}
+      >
         <div className="h-full flex flex-col">
           {/* Logo */}
-          <div className="p-6 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+          <div className="p-6 border-b border-gray-200/50 dark:border-gray-800/50 flex items-center justify-between backdrop-blur-xl">
             <Logo size="sm" />
             <button 
               onClick={onClose}
-              className="lg:hidden p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg"
+              className="lg:hidden p-2 hover:bg-gray-100/80 dark:hover:bg-gray-800/80 rounded-lg transition-all active:scale-95"
+              aria-label="Close menu"
             >
-              <CircleX className="w-5 h-5" />
+              <CircleX className="w-5 h-5 text-gray-600 dark:text-gray-400" />
             </button>
           </div>
 
           {/* Navigation */}
           <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
             <div className="space-y-1">
-              {mainMenuItems.map((item) => {
+              {mainMenuItems.map((item, index) => {
                 const Icon = item.icon;
                 const isActive = currentPage === item.id;
                 
                 return (
-                  <button
+                  <motion.button
                     key={item.id}
-                    onClick={() => {
-                      onNavigate(item.id);
-                      onClose();
-                    }}
-                    className={`
-                      w-full flex items-center gap-3 px-4 py-3 rounded-lg
-                      transition-colors
-                      ${isActive 
-                        ? 'bg-primary text-primary-foreground' 
-                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
-                      }
-                    `}
+                    initial={{ opacity: 0, x: language === 'ar' ? 20 : -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.2, delay: index * 0.05 }}
+                    onClick={() => handleNavigate(item.id)}
+                    className={cn(
+                      'w-full flex items-center gap-3 px-4 py-3 rounded-lg',
+                      'transition-all duration-200',
+                      'group relative overflow-hidden',
+                      isActive 
+                        ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/25' 
+                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100/80 dark:hover:bg-gray-800/80'
+                    )}
                   >
-                    <Icon className="w-5 h-5" />
-                    <span>{t(`sidebar.${item.id.replace('-', '')}`)}</span>
-                  </button>
+                    {isActive && (
+                      <motion.div
+                        layoutId="activeTab"
+                        className="absolute inset-0 bg-primary rounded-lg"
+                        transition={{ type: 'spring', bounce: 0.2, duration: 0.6 }}
+                      />
+                    )}
+                    <Icon className={cn('w-5 h-5 relative z-10', isActive && 'animate-pulse')} />
+                    <span className="relative z-10 font-medium">{t(`sidebar.${item.id.replace('-', '')}`)}</span>
+                  </motion.button>
                 );
               })}
             </div>
 
-            <Separator className="my-4" />
+            <Separator className="my-4 bg-gray-200/50 dark:bg-gray-800/50" />
 
             <div className="space-y-1">
-              <p className="px-4 text-xs text-muted-foreground uppercase tracking-wider mb-2">
+              <p className="px-4 text-xs text-muted-foreground uppercase tracking-wider mb-2 font-semibold">
                 {language === 'ar' ? 'الحساب' : 'Account'}
               </p>
-              {accountMenuItems.map((item) => {
+              {accountMenuItems.map((item, index) => {
                 const Icon = item.icon;
                 const isActive = currentPage === item.id;
                 
                 return (
-                  <button
+                  <motion.button
                     key={item.id}
-                    onClick={() => {
-                      onNavigate(item.id);
-                      onClose();
-                    }}
-                    className={`
-                      w-full flex items-center gap-3 px-4 py-3 rounded-lg
-                      transition-colors
-                      ${isActive 
-                        ? 'bg-primary text-primary-foreground' 
-                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
-                      }
-                    `}
+                    initial={{ opacity: 0, x: language === 'ar' ? 20 : -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.2, delay: (mainMenuItems.length + index) * 0.05 }}
+                    onClick={() => handleNavigate(item.id)}
+                    className={cn(
+                      'w-full flex items-center gap-3 px-4 py-3 rounded-lg',
+                      'transition-all duration-200',
+                      'group relative overflow-hidden',
+                      isActive 
+                        ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/25' 
+                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100/80 dark:hover:bg-gray-800/80'
+                    )}
                   >
-                    <Icon className="w-5 h-5" />
-                    <span>{t(`sidebar.${item.id.replace('-', '')}`)}</span>
-                  </button>
+                    {isActive && (
+                      <motion.div
+                        layoutId="activeTab"
+                        className="absolute inset-0 bg-primary rounded-lg"
+                        transition={{ type: 'spring', bounce: 0.2, duration: 0.6 }}
+                      />
+                    )}
+                    <Icon className={cn('w-5 h-5 relative z-10', isActive && 'animate-pulse')} />
+                    <span className="relative z-10 font-medium">{t(`sidebar.${item.id.replace('-', '')}`)}</span>
+                  </motion.button>
                 );
               })}
             </div>
           </nav>
         </div>
-      </aside>
+      </motion.aside>
     </>
   );
 }

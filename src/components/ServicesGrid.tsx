@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { Package, Bike, Truck, Users, PawPrint, School, Stethoscope, Key, Bus, Crown, ArrowRight } from 'lucide-react';
+import { Package, Bike, Truck, Users, PawPrint, School, Stethoscope, Key, Bus, Crown, ArrowRight, Gift, Sparkles } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
 import { Button } from './ui/button';
 
@@ -22,12 +22,12 @@ const services: Service[] = [
     color: 'from-blue-500 to-cyan-500'
   },
   {
-    id: 'scooters',
-    name: 'Scooters',
-    description: 'Eco-friendly last mile',
+    id: 'motorcycles',
+    name: 'Motorcycles',
+    description: 'Rent sport & cruiser bikes',
     icon: Bike,
-    image: 'https://images.unsplash.com/photo-1742078684003-b51f83ba6470?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxlbGVjdHJpYyUyMHNjb290ZXIlMjBjaXR5JTIwcmlkZXxlbnwxfHx8fDE3NjczMTkwMzJ8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
-    color: 'from-green-400 to-emerald-600'
+    image: 'https://images.unsplash.com/photo-1704613268754-2f25a521930b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtb3RvcmN5Y2xlJTIwcmVudGFsJTIwc3BvcnQlMjBiaWtlfGVufDF8fHx8MTc2OTY0MDMzMnww&ixlib=rb-4.1.0&q=80&w=1080',
+    color: 'from-orange-500 to-red-600'
   },
   {
     id: 'freight',
@@ -92,6 +92,22 @@ const services: Service[] = [
     icon: Crown,
     image: 'https://images.unsplash.com/photo-1764090317825-9b76e437c8d8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxsdXh1cnklMjBibGFjayUyMGNhciUyMGNoYXVmZmV1cnxlbnwxfHx8fDE3NjczMTkwMzN8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
     color: 'from-amber-500 to-yellow-600'
+  },
+  {
+    id: 'gifts',
+    name: 'Gift Transport',
+    description: 'Send happiness door-to-door',
+    icon: Gift,
+    image: 'https://images.unsplash.com/photo-1480632563560-30f503c09195?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxnaWZ0JTIwYm94JTIwd3JhcHBlZCUyMHByZXNlbnQlMjBkZWxpdmVyeXxlbnwxfHx8fDE3Njk2NDA0Nzd8MA&ixlib=rb-4.1.0&q=80&w=1080',
+    color: 'from-pink-500 to-purple-600'
+  },
+  {
+    id: 'public-bus',
+    name: 'Public Bus',
+    description: 'Smart city transportation',
+    icon: Sparkles,
+    image: 'https://images.unsplash.com/photo-1768195319572-9aeca73da566?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBwdWJsaWMlMjBidXMlMjBzdGF0aW9uJTIwY2l0eXxlbnwxfHx8fDE3Njk2NDAyNDd8MA&ixlib=rb-4.1.0&q=80&w=1080',
+    color: 'from-cyan-500 to-blue-600'
   }
 ];
 
@@ -134,7 +150,7 @@ export function ServicesGrid() {
           </motion.p>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
           {services.map((service, index) => (
             <motion.div
               key={service.id}

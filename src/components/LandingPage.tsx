@@ -112,15 +112,22 @@ export function LandingPage({ onGetStarted, onLogin }: LandingPageProps) {
         initial={{ y: -100 }}
         animate={{ y: 0 }}
         transition={{ duration: 0.5 }}
-        className="sticky top-0 z-50 border-b border-white/20 bg-white/70 backdrop-blur-xl supports-[backdrop-filter]:bg-white/60"
+        className="sticky top-0 z-50 border-b border-white/20 bg-white/80 backdrop-blur-xl supports-[backdrop-filter]:bg-white/70 shadow-sm"
       >
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
           <Logo size="sm" />
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" onClick={onLogin} className="hover:bg-primary/10 text-gray-700 hover:text-primary transition-colors">
+          <div className="flex items-center gap-2 sm:gap-4">
+            <Button 
+              variant="ghost" 
+              onClick={onLogin} 
+              className="hover:bg-primary/10 text-gray-700 hover:text-primary transition-all active:scale-95 text-sm sm:text-base px-3 sm:px-4"
+            >
               Sign In
             </Button>
-            <Button className="bg-primary hover:bg-primary/90 shadow-lg shadow-primary/20 transition-all hover:scale-105" onClick={onGetStarted}>
+            <Button 
+              className="bg-primary hover:bg-primary/90 shadow-lg shadow-primary/20 transition-all hover:scale-105 active:scale-95 text-sm sm:text-base px-3 sm:px-4" 
+              onClick={onGetStarted}
+            >
               Get Started
             </Button>
           </div>

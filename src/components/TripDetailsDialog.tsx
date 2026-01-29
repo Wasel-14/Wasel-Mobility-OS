@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { CircleX, Locate, CalendarClock, Timer, UsersRound, CircleDollarSign, Sparkles, Smartphone, MessagesSquare } from 'lucide-react';
+import { CircleX, Locate, CalendarClock, Timer, UsersRound, CircleDollarSign, Sparkles, Smartphone, MessagesSquare, Navigation, Loader2, Check } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
 import { MapComponent } from './MapComponent';
 import { Avatar, AvatarFallback } from './ui/avatar';
+import { toast } from 'sonner@2.0.3';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface TripStop {
   label: string;
@@ -43,8 +45,106 @@ interface TripDetailsDialogProps {
 
 export function TripDetailsDialog({ trip, open, onClose, onBook }: TripDetailsDialogProps) {
   const [selectedSeats, setSelectedSeats] = useState(1);
+  const [isBooking, setIsBooking] = useState(false);
+  const [isCalling, setIsCalling] = useState(false);
+  const [isMessaging, setIsMessaging] = useState(false);
+  const { t } = useLanguage();
 
   if (!trip) return null;
+
+  // Handle call driver
+  const handleCall = async () => {
+    setIsCalling(true);
+    try {
+      // Simulate Twilio integration
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      if (trip.driver.phone) {
+        // In production, this would use Twilio API
+        toast.success('Calling driver...', {
+          description: `Connecting to ${trip.driver.name}`,
+          duration: 3000,
+        });
+        
+        // Open phone dialer (works on mobile)
+        window.location.href = `tel:${trip.driver.phone}`;
+      } else {
+        toast.error('Phone number not available', {
+          description: 'Please try messaging the driver instead.',
+        });
+      }
+    } catch (error) {
+      toast.error('Failed to initiate call', {
+        description: 'Please try again later.',
+      });
+    } finally {
+      setIsCalling(false);
+    }
+  };
+
+  // Handle message driver
+  const handleMessage = async () => {
+    setIsMessaging(true);
+    try {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      toast.success('Opening chat...', {
+        description: `Starting conversation with ${trip.driver.name}`,
+        duration: 2000,
+      });
+      
+      // In production, this would navigate to Messages page
+      // For now, show success feedback
+      setTimeout(() => {
+        setIsMessaging(false);
+      }, 1000);
+    } catch (error) {
+      toast.error('Failed to open chat');
+      setIsMessaging(false);
+    }
+  };
+
+  // Handle get directions
+  const handleGetDirections = () => {
+    const origin = encodeURIComponent(trip.from);
+    const destination = encodeURIComponent(trip.to);
+    const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}`;
+    
+    window.open(googleMapsUrl, '_blank');
+    
+    toast.success('Opening directions', {
+      description: 'Opening Google Maps in new tab',
+      duration: 2000,
+    });
+  };
+
+  // Handle booking
+  const handleBooking = async () => {
+    setIsBooking(true);
+    try {
+      // Simulate API call
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      
+      toast.success('Booking confirmed!', {
+        description: `${selectedSeats} seat${selectedSeats > 1 ? 's' : ''} booked successfully. Total: $${trip.price * selectedSeats}`,
+        duration: 4000,
+        icon: <Check className="w-4 h-4" />,
+      });
+      
+      if (onBook) onBook(trip.id);
+      
+      // Close dialog after short delay
+      setTimeout(() => {
+        onClose();
+      }, 500);
+    } catch (error) {
+      toast.error('Booking failed', {
+        description: 'Please try again or contact support.',
+      });
+    } finally {
+      setIsBooking(false);
+    }
+  };
 
   // Prepare map locations
   const mapLocations = [
@@ -72,39 +172,71 @@ export function TripDetailsDialog({ trip, open, onClose, onBook }: TripDetailsDi
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Trip Details</DialogTitle>
+          <DialogTitle className="text-2xl font-bold">Trip Details</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">
           {/* Driver Info */}
           <div className="flex items-start gap-4">
-            <Avatar className="w-16 h-16">
+            <Avatar className="w-16 h-16 ring-2 ring-primary/20">
               <AvatarFallback className="bg-primary text-primary-foreground text-xl">
                 {trip.driver.initials}
               </AvatarFallback>
             </Avatar>
             <div className="flex-1">
-              <h3>{trip.driver.name}</h3>
+              <h3 className="text-lg font-semibold">{trip.driver.name}</h3>
               <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1">
                 <div className="flex items-center gap-1">
                   <Sparkles className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                  <span>{trip.driver.rating}</span>
+                  <span className="font-medium">{trip.driver.rating}</span>
                 </div>
                 <span>•</span>
                 <span>{trip.driver.trips} trips completed</span>
               </div>
               <div className="flex gap-2 mt-3">
-                <Button size="sm" variant="outline" className="gap-2">
-                  <Smartphone className="w-4 h-4" />
-                  Call
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="gap-2 hover:bg-primary hover:text-primary-foreground transition-colors"
+                  onClick={handleCall}
+                  disabled={isCalling}
+                >
+                  {isCalling ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Smartphone className="w-4 h-4" />
+                  )}
+                  {isCalling ? 'Calling...' : 'Call'}
                 </Button>
-                <Button size="sm" variant="outline" className="gap-2">
-                  <MessagesSquare className="w-4 h-4" />
-                  Message
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="gap-2 hover:bg-primary hover:text-primary-foreground transition-colors"
+                  onClick={handleMessage}
+                  disabled={isMessaging}
+                >
+                  {isMessaging ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <MessagesSquare className="w-4 h-4" />
+                  )}
+                  {isMessaging ? 'Opening...' : 'Message'}
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant="outline" 
+                  className="gap-2 hover:bg-primary hover:text-primary-foreground transition-colors"
+                  onClick={handleGetDirections}
+                >
+                  <Navigation className="w-4 h-4" />
+                  Directions
                 </Button>
               </div>
             </div>
-            <Badge variant={trip.tripType === 'wasel' ? 'default' : 'secondary'}>
+            <Badge 
+              variant={trip.tripType === 'wasel' ? 'default' : 'secondary'}
+              className="text-sm px-3 py-1"
+            >
               {trip.tripType === 'wasel' ? 'Wasel (واصل)' : 'Raje3 (راجع)'}
             </Badge>
           </div>
@@ -113,12 +245,14 @@ export function TripDetailsDialog({ trip, open, onClose, onBook }: TripDetailsDi
 
           {/* Route Map */}
           <div className="space-y-3">
-            <h3>Route & Stops</h3>
-            <MapComponent 
-              locations={mapLocations}
-              showRoute={true}
-              height="350px"
-            />
+            <h3 className="text-lg font-semibold">Route & Stops</h3>
+            <div className="rounded-lg overflow-hidden border border-border shadow-sm">
+              <MapComponent 
+                locations={mapLocations}
+                showRoute={true}
+                height="350px"
+              />
+            </div>
           </div>
 
           {/* Trip Information */}
@@ -224,44 +358,53 @@ export function TripDetailsDialog({ trip, open, onClose, onBook }: TripDetailsDi
           )}
 
           {/* Booking Section */}
-          <div className="flex items-center justify-between p-4 bg-muted/30 rounded-lg">
-            <div className="flex items-center gap-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 bg-gradient-to-r from-primary/5 to-accent/5 rounded-lg border border-primary/10">
+            <div className="flex items-center gap-4 flex-wrap">
               <div>
-                <p className="text-sm text-muted-foreground">Number of Seats</p>
-                <div className="flex items-center gap-2 mt-1">
+                <p className="text-sm text-muted-foreground mb-1">Number of Seats</p>
+                <div className="flex items-center gap-2">
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => setSelectedSeats(Math.max(1, selectedSeats - 1))}
-                    disabled={selectedSeats <= 1}
+                    disabled={selectedSeats <= 1 || isBooking}
+                    className="h-8 w-8 p-0"
                   >
                     -
                   </Button>
-                  <span className="w-8 text-center">{selectedSeats}</span>
+                  <span className="w-8 text-center font-semibold">{selectedSeats}</span>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => setSelectedSeats(Math.min(trip.seats, selectedSeats + 1))}
-                    disabled={selectedSeats >= trip.seats}
+                    disabled={selectedSeats >= trip.seats || isBooking}
+                    className="h-8 w-8 p-0"
                   >
                     +
                   </Button>
                 </div>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Total Price</p>
-                <p className="text-2xl text-primary">${trip.price * selectedSeats}</p>
+                <p className="text-sm text-muted-foreground mb-1">Total Price</p>
+                <p className="text-2xl font-bold text-primary">${trip.price * selectedSeats}</p>
               </div>
             </div>
             <Button
               size="lg"
-              className="bg-primary hover:bg-primary/90 text-primary-foreground"
-              onClick={() => {
-                if (onBook) onBook(trip.id);
-                onClose();
-              }}
+              className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg hover:shadow-xl transition-all duration-200 min-w-[160px]"
+              onClick={handleBooking}
+              disabled={isBooking}
             >
-              Book {selectedSeats} Seat{selectedSeats > 1 ? 's' : ''}
+              {isBooking ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Booking...
+                </>
+              ) : (
+                <>
+                  Book {selectedSeats} Seat{selectedSeats > 1 ? 's' : ''}
+                </>
+              )}
             </Button>
           </div>
         </div>
