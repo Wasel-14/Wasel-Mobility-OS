@@ -9,9 +9,26 @@
  */
 
 import { toast } from 'sonner@2.0.3';
-import { projectId, publicAnonKey } from '../utils/supabase/info';
 
-const MAKE_SERVER_URL = `https://${projectId}.supabase.co/functions/v1/make-server-0b1f4071`;
+// Get Supabase config
+const getConfig = () => {
+  try {
+    // Direct values to avoid import issues
+    const projectId = 'djccmatubyyudeosrngm';
+    const publicAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRqY2NtYXR1Ynl5dWRlb3NybmdtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjIwNjY5MjUsImV4cCI6MjA3NzQyNjkyNX0.WlYJmK-OUKlNyp3ktcb2ShILFN1vgCumAL4tOATziTQ';
+    
+    return {
+      baseUrl: `https://${projectId}.supabase.co/functions/v1/make-server-0b1f4071`,
+      publicAnonKey,
+    };
+  } catch (error) {
+    console.error('Config error:', error);
+    return {
+      baseUrl: '',
+      publicAnonKey: '',
+    };
+  }
+};
 
 interface CallOptions {
   to: string;
@@ -30,18 +47,18 @@ interface MessageOptions {
 }
 
 class CommunicationService {
-  private baseUrl = MAKE_SERVER_URL;
+  private config = getConfig();
 
   /**
    * Initiate a phone call using Twilio
    */
   async initiateCall(options: CallOptions): Promise<{ success: boolean; callSid?: string; error?: string }> {
     try {
-      const response = await fetch(`${this.baseUrl}/twilio/call`, {
+      const response = await fetch(`${this.config.baseUrl}/twilio/call`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${publicAnonKey}`,
+          'Authorization': `Bearer ${this.config.publicAnonKey}`,
         },
         body: JSON.stringify({
           to: options.to,
@@ -93,11 +110,11 @@ class CommunicationService {
    */
   async sendSMS(options: MessageOptions): Promise<{ success: boolean; messageSid?: string; error?: string }> {
     try {
-      const response = await fetch(`${this.baseUrl}/twilio/sms`, {
+      const response = await fetch(`${this.config.baseUrl}/twilio/sms`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${publicAnonKey}`,
+          'Authorization': `Bearer ${this.config.publicAnonKey}`,
         },
         body: JSON.stringify({
           to: options.to,
@@ -138,11 +155,11 @@ class CommunicationService {
    */
   async sendInAppMessage(options: MessageOptions): Promise<{ success: boolean; messageId?: string; error?: string }> {
     try {
-      const response = await fetch(`${this.baseUrl}/messages/send`, {
+      const response = await fetch(`${this.config.baseUrl}/messages/send`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${publicAnonKey}`,
+          'Authorization': `Bearer ${this.config.publicAnonKey}`,
         },
         body: JSON.stringify({
           to: options.to,
@@ -234,11 +251,11 @@ class CommunicationService {
 
     // Log emergency call to backend
     try {
-      await fetch(`${this.baseUrl}/emergency/alert`, {
+      await fetch(`${this.config.baseUrl}/emergency/alert`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${publicAnonKey}`,
+          'Authorization': `Bearer ${this.config.publicAnonKey}`,
         },
         body: JSON.stringify({
           userId,
@@ -396,9 +413,9 @@ class CommunicationService {
    */
   async checkHealth(): Promise<{ twilio: boolean; messaging: boolean }> {
     try {
-      const response = await fetch(`${this.baseUrl}/health`, {
+      const response = await fetch(`${this.config.baseUrl}/health`, {
         headers: {
-          'Authorization': `Bearer ${publicAnonKey}`,
+          'Authorization': `Bearer ${this.config.publicAnonKey}`,
         },
       });
 
