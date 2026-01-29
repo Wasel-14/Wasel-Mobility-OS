@@ -29,11 +29,16 @@ import {
   Calendar,
   Star,
   ArrowUpRight,
-  ArrowDownRight
+  ArrowDownRight,
+  BarChart3
 } from 'lucide-react';
 import { analyticsService } from '../services/analyticsService';
 
-export function TripAnalytics() {
+interface TripAnalyticsProps {
+  onNavigate?: (page: string) => void;
+}
+
+export function TripAnalytics({ onNavigate }: TripAnalyticsProps) {
   const [activeTab, setActiveTab] = useState('overview');
   const [timeRange, setTimeRange] = useState<'month' | 'quarter' | 'year'>('month');
 
@@ -76,10 +81,21 @@ export function TripAnalytics() {
           <h1>Trip Analytics</h1>
           <p className="text-muted-foreground">Track your riding patterns and expenses</p>
         </div>
-        <Button onClick={handleDownloadReport}>
-          <Download className="size-4 mr-2" />
-          Export Report
-        </Button>
+        <div className="flex gap-2">
+          {onNavigate && (
+            <Button 
+              onClick={() => onNavigate('trips-analytics-dashboard')}
+              className="bg-gradient-to-r from-[#008080] to-teal-600"
+            >
+              <BarChart3 className="size-4 mr-2" />
+              Advanced Analytics
+            </Button>
+          )}
+          <Button onClick={handleDownloadReport} variant="outline">
+            <Download className="size-4 mr-2" />
+            Export Report
+          </Button>
+        </div>
       </div>
 
       {/* Key Metrics */}

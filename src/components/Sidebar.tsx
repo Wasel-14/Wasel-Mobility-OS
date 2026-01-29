@@ -17,17 +17,20 @@ import {
   Building2,
   PackageCheck,
   CalendarDays,
-  BellDot,
   BadgeCheck,
   Gift,
   CircleX,
-  Wallet
+  Wallet,
+  LogOut,
+  Brain
 } from 'lucide-react';
 import { Logo } from './Logo';
 import { Separator } from './ui/separator';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useAuth } from '../contexts/AuthContext';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from './ui/utils';
+import { toast } from 'sonner@2.0.3';
 
 interface SidebarProps {
   currentPage: string;
@@ -52,7 +55,8 @@ const accountMenuItems = [
   { id: 'analytics', icon: BarChart3 },
   { id: 'payments', icon: CreditCard },
   { id: 'payment-gateways', icon: Wallet },
-  { id: 'notifications', icon: BellDot },
+  // Notifications removed from menu as requested
+  // { id: 'notifications', icon: BellDot },
   { id: 'verification', icon: BadgeCheck },
   { id: 'safety', icon: ShieldCheck },
   { id: 'referrals', icon: Gift },
@@ -62,10 +66,21 @@ const accountMenuItems = [
 
 export function Sidebar({ currentPage, onNavigate, isOpen, onClose }: SidebarProps) {
   const { t, language } = useLanguage();
+  const { signOut } = useAuth();
 
   const handleNavigate = (page: string) => {
     onNavigate(page);
     onClose();
+  };
+
+  const handleLogout = async () => {
+    try {
+      await signOut();
+      toast.success(language === 'ar' ? 'تم تسجيل الخروج بنجاح' : 'Logged out successfully');
+      onClose();
+    } catch (error) {
+      toast.error(language === 'ar' ? 'فشل تسجيل الخروج' : 'Failed to logout');
+    }
   };
 
   return (
@@ -190,6 +205,26 @@ export function Sidebar({ currentPage, onNavigate, isOpen, onClose }: SidebarPro
               })}
             </div>
           </nav>
+
+          {/* Logout Button */}
+          <div className="p-4 border-t border-gray-200/50 dark:border-gray-800/50 backdrop-blur-xl">
+            <motion.button
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.3, delay: 0.5 }}
+              onClick={handleLogout}
+              className={cn(
+                'w-full flex items-center gap-3 px-4 py-3 rounded-lg',
+                'transition-all duration-200',
+                'text-red-600 dark:text-red-400',
+                'hover:bg-red-50 dark:hover:bg-red-900/20',
+                'active:scale-95'
+              )}
+            >
+              <LogOut className="w-5 h-5" />
+              <span className="font-medium">{t('auth.signOut')}</span>
+            </motion.button>
+          </div>
         </div>
       </motion.aside>
     </>

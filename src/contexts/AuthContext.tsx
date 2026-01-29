@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { User, Session, AuthChangeEvent } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from '../utils/supabase/client';
 import { authAPI } from '../services/api';
@@ -19,6 +19,7 @@ interface AuthContextType {
   signOut: () => Promise<void>;
   updateProfile: (updates: Partial<Profile>) => Promise<{ error: any }>;
   refreshProfile: () => Promise<void>;
+  resetPassword: (email: string) => Promise<{ error: any }>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -34,6 +35,7 @@ const AuthContext = createContext<AuthContextType>({
   signOut: async () => {},
   updateProfile: async () => ({ error: null }),
   refreshProfile: async () => {},
+  resetPassword: async () => ({ error: null }),
 });
 
 export const useAuth = () => {
@@ -54,9 +56,21 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Fetch user profile
-  const fetchProfile = async () => {
+  // Fetch user profile - memoized with useCallback
+  const fetchProfile = useCallback(async () => {
     try {
+      // Check if we have a session first before making API calls
+      if (!supabase) {
+        setProfile(null);
+        return;
+      }
+      
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setProfile(null);
+        return;
+      }
+
       const profileData = await authAPI.getProfile();
       // Wrap profile data in object if response contains { profile: ... }
       // authAPI.getProfile() returns the raw JSON. Server returns { profile: ... }.
@@ -64,10 +78,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
       // Server returns { profile }.
       setProfile(profileData?.profile || null);
     } catch (error) {
-      console.error('Error fetching profile:', error);
+      // Only log if it's not an abort error
+      if (error instanceof Error && error.name !== 'AbortError') {
+        console.error('Error fetching profile:', error);
+      }
       setProfile(null);
+    } finally {
+      setLoading(false);
     }
-  };
+  }, []); // No dependencies - function is stable
 
   // Initialize auth state
   useEffect(() => {
@@ -111,7 +130,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return () => {
       subscription.unsubscribe();
     };
-  }, []);
+  }, [fetchProfile]);
 
   // Sign up
   const signUp = async (email: string, password: string, fullName: string) => {
@@ -268,6 +287,24 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   };
 
+  // Reset password
+  const resetPassword = async (email: string) => {
+    if (!supabase) {
+      return { error: new Error('Backend not configured. Please set up Supabase first.') };
+    }
+
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/`,
+      });
+      if (error) return { error };
+      return { error: null };
+    } catch (error) {
+      console.error('Reset password error:', error);
+      return { error };
+    }
+  };
+
   const value = {
     user,
     profile,
@@ -281,6 +318,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     signOut,
     updateProfile,
     refreshProfile,
+    resetPassword,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

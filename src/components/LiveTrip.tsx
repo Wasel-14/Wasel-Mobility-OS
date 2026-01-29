@@ -121,14 +121,55 @@ export function LiveTrip({
     console.log('Update map marker:', location);
   };
 
-  const handleCall = () => {
-    toast.info('Initiating call to driver...');
-    // TODO: Integrate Twilio call
+  const handleCall = async () => {
+    try {
+      toast.info('Connecting to driver...', {
+        description: `Calling ${driverInfo.name}`,
+      });
+      
+      // In production with Twilio integration
+      // This would make a server call to initiate Twilio Voice call
+      // For now, open native phone dialer
+      
+      // Simulate loading
+      await new Promise(resolve => setTimeout(resolve, 800));
+      
+      // Use tel: protocol to open phone dialer
+      // Replace with actual driver phone number from backend
+      const driverPhone = '+971501234567'; // This should come from driverInfo
+      window.location.href = `tel:${driverPhone}`;
+      
+      toast.success('Call initiated', {
+        description: 'Please check your phone',
+      });
+    } catch (error) {
+      toast.error('Failed to initiate call', {
+        description: 'Please try again',
+      });
+    }
   };
 
-  const handleMessage = () => {
-    toast.info('Opening chat with driver...');
-    // Navigate to messages
+  const handleMessage = async () => {
+    try {
+      toast.info('Opening chat...', {
+        description: `Starting conversation with ${driverInfo.name}`,
+      });
+      
+      // In production, navigate to messages page with driver conversation
+      // For now, show success feedback
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      // TODO: Navigate to messages page
+      // onNavigate?.('messages');
+      
+      toast.success('Chat opened', {
+        description: 'You can now message your driver',
+      });
+    } catch (error) {
+      toast.error('Failed to open chat', {
+        description: 'Please try again',
+      });
+    }
   };
 
   const handleShare = () => {

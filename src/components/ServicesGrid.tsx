@@ -1,7 +1,8 @@
 import { motion } from 'motion/react';
-import { Package, Bike, Truck, Users, PawPrint, School, Stethoscope, Key, Bus, Crown, ArrowRight, Gift, Sparkles } from 'lucide-react';
+import { Package, Truck, Users, PawPrint, School, Stethoscope, Bus, Crown, ArrowRight, Gift, Sparkles, Car } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
 import { Button } from './ui/button';
+import { memo } from 'react';
 
 interface Service {
   id: string;
@@ -14,76 +15,52 @@ interface Service {
 
 const services: Service[] = [
   {
-    id: 'delivery',
-    name: 'Delivery',
-    description: 'Fast & secure package delivery',
+    id: 'logistics',
+    name: 'Logistics',
+    description: 'Courier, Freight, Bulk & Business Transport',
     icon: Package,
-    image: 'https://images.unsplash.com/photo-1758523670564-d1d6a734dc0b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjb3VyaWVyJTIwZGVsaXZlcnklMjBwYWNrYWdlJTIwc2VydmljZXxlbnwxfHx8fDE3NjczMTkwMzJ8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
+    image: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&q=80',
     color: 'from-blue-500 to-cyan-500'
   },
   {
-    id: 'motorcycles',
-    name: 'Motorcycles',
-    description: 'Rent sport & cruiser bikes',
-    icon: Bike,
-    image: 'https://images.unsplash.com/photo-1704613268754-2f25a521930b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtb3RvcmN5Y2xlJTIwcmVudGFsJTIwc3BvcnQlMjBiaWtlfGVufDF8fHx8MTc2OTY0MDMzMnww&ixlib=rb-4.1.0&q=80&w=1080',
-    color: 'from-orange-500 to-red-600'
-  },
-  {
-    id: 'freight',
-    name: 'Freight',
-    description: 'Heavy cargo logistics',
-    icon: Truck,
-    image: 'https://images.unsplash.com/photo-1597266833335-ccd08f703654?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxmcmVpZ2h0JTIwdHJ1Y2slMjBjYXJnbyUyMGxvZ2lzdGljc3xlbnwxfHx8fDE3NjczMTkwMzJ8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
-    color: 'from-slate-600 to-slate-800'
-  },
-  {
-    id: 'carpool',
-    name: 'Carpool',
-    description: 'Share rides, save money',
-    icon: Users,
-    image: 'https://images.unsplash.com/photo-1706054535369-3544ec6d92c5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxoYXBweSUyMHBlb3BsZSUyMGNhcnBvb2wlMjBkcml2ZXxlbnwxfHx8fDE3NjczMTkwMzJ8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
+    id: 'ride-booking',
+    name: 'Ride Services',
+    description: 'Private, Shared, Women-Only & Night Rides',
+    icon: Car,
+    image: 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&q=80',
     color: 'from-teal-500 to-teal-700'
   },
   {
-    id: 'pets',
-    name: 'Pets',
-    description: 'Pet-friendly transport',
-    icon: PawPrint,
-    image: 'https://images.unsplash.com/photo-1761857125070-cd8072945784?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjdXRlJTIwZG9nJTIwaW4lMjBjYXIlMjB0cmF2ZWx8ZW58MXx8fHwxNzY3MzE5MDMyfDA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
+    id: 'special-care',
+    name: 'Special Care',
+    description: 'Pets, Seniors, Disability & Child Escort',
+    icon: PawPrint, // Or a more generic heart/care icon if available, PawPrint is known from previous context
+    image: 'https://images.unsplash.com/photo-1516738901171-8eb4fc13bd20?auto=format&fit=crop&q=80',
     color: 'from-orange-400 to-red-500'
   },
   {
-    id: 'school',
-    name: 'School',
-    description: 'Safe student commute',
+    id: 'education',
+    name: 'Education & Work',
+    description: 'School, University & Employee Transport',
     icon: School,
-    image: 'https://images.unsplash.com/photo-1685645647479-a0232f3fec6d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHx5ZWxsb3clMjBzY2hvb2wlMjBidXMlMjBzdHVkZW50c3xlbnwxfHx8fDE3NjczMTkwMzJ8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
+    image: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&q=80',
     color: 'from-yellow-400 to-amber-600'
   },
   {
-    id: 'medical',
-    name: 'Medical',
-    description: 'Non-emergency transport',
+    id: 'health',
+    name: 'Health',
+    description: 'Medical, Pharmacy & Lab Delivery',
     icon: Stethoscope,
-    image: 'https://images.unsplash.com/photo-1721411480070-fcb558776d54?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtZWRpY2FsJTIwYW1idWxhbmNlJTIwdHJhbnNwb3J0fGVufDF8fHx8MTc2NzMxOTAzMnww&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
+    image: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&q=80',
     color: 'from-red-500 to-rose-700'
   },
   {
-    id: 'rentals',
-    name: 'Rentals',
-    description: 'Flexible car rentals',
-    icon: Key,
-    image: 'https://images.unsplash.com/photo-1604445415362-2a9840bd5ff6?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxob2xkaW5nJTIwY2FyJTIwa2V5cyUyMHJlbnRhbHxlbnwxfHx8fDE3NjczMTkwMzJ8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
-    color: 'from-indigo-500 to-purple-600'
-  },
-  {
-    id: 'shuttles',
-    name: 'Shuttles',
-    description: 'Group transport services',
-    icon: Bus,
-    image: 'https://images.unsplash.com/photo-1764776401208-18c289c9c80c?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBzaHV0dGxlJTIwYnVzJTIwdHJhdmVsfGVufDF8fHx8MTc2NzMxOTAzMnww&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
-    color: 'from-blue-600 to-indigo-700'
+    id: 'lifestyle',
+    name: 'Lifestyle',
+    description: 'Eco Rides, Tourism & Subscriptions',
+    icon: Sparkles,
+    image: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&q=80',
+    color: 'from-green-500 to-emerald-600'
   },
   {
     id: 'luxury',
@@ -94,24 +71,26 @@ const services: Service[] = [
     color: 'from-amber-500 to-yellow-600'
   },
   {
-    id: 'gifts',
+    id: 'gift-transport',
     name: 'Gift Transport',
     description: 'Send happiness door-to-door',
     icon: Gift,
     image: 'https://images.unsplash.com/photo-1480632563560-30f503c09195?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxnaWZ0JTIwYm94JTIwd3JhcHBlZCUyMHByZXNlbnQlMjBkZWxpdmVyeXxlbnwxfHx8fDE3Njk2NDA0Nzd8MA&ixlib=rb-4.1.0&q=80&w=1080',
     color: 'from-pink-500 to-purple-600'
-  },
-  {
-    id: 'public-bus',
-    name: 'Public Bus',
-    description: 'Smart city transportation',
-    icon: Sparkles,
-    image: 'https://images.unsplash.com/photo-1768195319572-9aeca73da566?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBwdWJsaWMlMjBidXMlMjBzdGF0aW9uJTIwY2l0eXxlbnwxfHx8fDE3Njk2NDAyNDd8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    color: 'from-cyan-500 to-blue-600'
   }
 ];
 
-export function ServicesGrid() {
+interface ServicesGridProps {
+  onServiceClick?: (serviceId: string) => void;
+}
+
+export const ServicesGrid = memo(function ServicesGrid({ onServiceClick }: ServicesGridProps) {
+  const handleServiceClick = (serviceId: string) => {
+    if (onServiceClick) {
+      onServiceClick(serviceId);
+    }
+  };
+
   return (
     <section className="py-24 relative overflow-hidden">
       {/* Background blobs for glassmorphism effect */}
@@ -164,8 +143,18 @@ export function ServicesGrid() {
                 rotateY: 5,
                 transition: { duration: 0.3 } 
               }}
+              onClick={() => handleServiceClick(service.id)}
               className="group relative h-64 rounded-2xl overflow-hidden shadow-xl cursor-pointer"
               style={{ perspective: '1000px' }}
+              role="button"
+              tabIndex={0}
+              aria-label={`Navigate to ${service.name}: ${service.description}`}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleServiceClick(service.id);
+                }
+              }}
             >
               {/* Background Image */}
               <div className="absolute inset-0">
@@ -247,4 +236,4 @@ export function ServicesGrid() {
       </div>
     </section>
   );
-}
+});

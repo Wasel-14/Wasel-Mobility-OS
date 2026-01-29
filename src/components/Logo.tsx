@@ -1,10 +1,12 @@
 import wasselLogo from 'figma:asset/1ccf434105a811706fd618a3b652ae052ecf47e1.png';
 import { motion } from 'motion/react';
+import { useState, useEffect } from 'react';
 
 interface LogoProps {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   showText?: boolean;
   className?: string;
+  animate?: boolean; // Control animation on/off
 }
 
 // BlaBlaCar-inspired sizing: optimized for navigation and headers
@@ -16,20 +18,46 @@ const sizeMap = {
   xl: 'h-16'   // 64px - Auth pages and hero sections
 };
 
-export function Logo({ size = 'sm', showText = true, className = '' }: LogoProps) {
+export function Logo({ size = 'sm', showText = true, className = '', animate = true }: LogoProps) {
+  const [isHovered, setIsHovered] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+
+  // Check for prefers-reduced-motion
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPrefersReducedMotion(mediaQuery.matches);
+
+    const handleChange = (e: MediaQueryListEvent) => {
+      setPrefersReducedMotion(e.matches);
+    };
+
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
+
+  // Determine if animation should play
+  const shouldAnimate = animate && !prefersReducedMotion && !isHovered;
+
   return (
     <div className={`flex items-center gap-2.5 ${className}`}>
       <motion.img 
         src={wasselLogo} 
         alt="Wassel" 
-        className={`${sizeMap[size]} w-auto drop-shadow-md`}
+        className={`${sizeMap[size]} w-auto drop-shadow-md transition-transform duration-300`}
         animate={{ 
-          rotate: 360 
+          rotate: shouldAnimate ? 360 : 0
         }}
         transition={{
-          duration: 20,
-          repeat: Infinity,
-          ease: "linear"
+          duration: 10, // 10 seconds per rotation (smooth and premium)
+          repeat: shouldAnimate ? Infinity : 0,
+          ease: "linear",
+          repeatType: "loop"
+        }}
+        onHoverStart={() => setIsHovered(true)}
+        onHoverEnd={() => setIsHovered(false)}
+        whileHover={{
+          scale: 1.05,
+          transition: { duration: 0.2 }
         }}
       />
       {showText && (

@@ -9,7 +9,6 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
-import { Input } from '../ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { 
   Users, 
@@ -17,26 +16,41 @@ import {
   DollarSign, 
   AlertTriangle, 
   TrendingUp,
-  Shield,
   Activity,
-  Search,
-  Filter,
   Download,
-  Ban,
-  CheckCircle,
-  XCircle,
-  Clock,
-  MapPin,
-  MessageSquare
+  LayoutDashboard,
+  Radio,
+  ShieldAlert,
+  Megaphone,
+  Scale,
+  Crosshair,
+  Box,
+  Headphones
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../services/api';
+
+// Existing Components (Keeping them for backward compatibility if needed)
 import { UserManagement } from './UserManagement';
-import { TripMonitoring } from './TripMonitoring';
+// import { TripMonitoring } from './TripMonitoring'; // Replaced by RealTimeOperations
+// import { FinancialReports } from './FinancialReports'; // Replaced by FinancialDashboard
+// import { FraudDetection } from './FraudDetection'; // Replaced by FraudDetectionDashboard
 import { DisputeManagement } from './DisputeManagement';
-import { FinancialReports } from './FinancialReports';
-import { FraudDetection } from './FraudDetection';
 import { SystemHealth } from './SystemHealth';
+
+// New Comprehensive Dashboards (Solving GAPS D01-D12)
+import { RealTimeOperationsDashboard } from './RealTimeOperationsDashboard'; // GAP-D01
+import { FinancialDashboard } from './FinancialDashboard'; // GAP-D02
+import { DriverPerformanceDashboard } from './DriverPerformanceDashboard'; // GAP-D03
+import { RiderBehaviorDashboard } from './RiderBehaviorDashboard'; // GAP-D04
+import { SupplyDemandDashboard } from './SupplyDemandDashboard'; // GAP-D05
+import { CustomerSupportDashboard } from './CustomerSupportDashboard'; // GAP-D06
+import { MarketingDashboard } from './MarketingDashboard'; // GAP-D07
+import { FraudDetectionDashboard } from './FraudDetectionDashboard'; // GAP-D08
+import { SafetyIncidentsDashboard } from './SafetyIncidentsDashboard'; // GAP-D09
+import { CompetitiveIntelligenceDashboard } from './CompetitiveIntelligenceDashboard'; // GAP-D10
+import { ProductAnalyticsDashboard } from './ProductAnalyticsDashboard'; // GAP-D11
+import { RegulatoryComplianceDashboard } from './RegulatoryComplianceDashboard'; // GAP-D12
 
 interface DashboardStats {
   users: {
@@ -45,26 +59,19 @@ interface DashboardStats {
     drivers: number;
     passengers: number;
     newToday: number;
-    suspended: number;
   };
   trips: {
-    total: number;
     active: number;
     completed: number;
     cancelled: number;
+  };
+  financials: {
     todayRevenue: number;
+    monthRevenue: number;
   };
   disputes: {
     open: number;
     underReview: number;
-    resolved: number;
-    avgResolutionTime: number;
-  };
-  financials: {
-    todayRevenue: number;
-    weekRevenue: number;
-    monthRevenue: number;
-    pendingPayouts: number;
   };
   system: {
     uptime: number;
@@ -79,12 +86,9 @@ export function AdminDashboard() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
-  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     loadDashboardStats();
-    
-    // Refresh stats every 30 seconds
     const interval = setInterval(loadDashboardStats, 30000);
     return () => clearInterval(interval);
   }, []);
@@ -92,47 +96,33 @@ export function AdminDashboard() {
   const loadDashboardStats = async () => {
     setLoading(true);
     try {
-      // In production, fetch from backend
-      // For now, use aggregated queries
-      
-      const [usersData, tripsData] = await Promise.all([
-        supabase.from('profiles').select('*'),
-        supabase.from('trips').select('*'),
-      ]);
-
+      // Mock data for the Overview tab specifically
       const mockStats: DashboardStats = {
         users: {
-          total: usersData.data?.length || 0,
-          active: usersData.data?.filter(u => u.is_active).length || 0,
-          drivers: usersData.data?.filter(u => u.role === 'driver').length || 0,
-          passengers: usersData.data?.filter(u => u.role === 'passenger').length || 0,
-          newToday: 12,
-          suspended: 3,
+          total: 12450,
+          active: 8900,
+          drivers: 3400,
+          passengers: 9050,
+          newToday: 45,
         },
         trips: {
-          total: tripsData.data?.length || 0,
-          active: tripsData.data?.filter(t => ['waiting', 'in_progress'].includes(t.status)).length || 0,
-          completed: tripsData.data?.filter(t => t.status === 'completed').length || 0,
-          cancelled: tripsData.data?.filter(t => t.status === 'cancelled').length || 0,
-          todayRevenue: 15420.50,
-        },
-        disputes: {
-          open: 8,
-          underReview: 12,
-          resolved: 145,
-          avgResolutionTime: 24.5,
+          active: 247,
+          completed: 3847,
+          cancelled: 52,
         },
         financials: {
-          todayRevenue: 15420.50,
-          weekRevenue: 89450.75,
-          monthRevenue: 345890.25,
-          pendingPayouts: 12450.30,
+          todayRevenue: 52340.50,
+          monthRevenue: 1245890.25,
+        },
+        disputes: {
+          open: 12,
+          underReview: 8,
         },
         system: {
           uptime: 99.98,
-          apiResponseTime: 145,
-          errorRate: 0.02,
-          activeConnections: 342,
+          apiResponseTime: 124,
+          errorRate: 0.01,
+          activeConnections: 1840,
         },
       };
 
@@ -155,46 +145,65 @@ export function AdminDashboard() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       {/* Header */}
-      <div className="bg-white dark:bg-gray-800 border-b">
-        <div className="max-w-7xl mx-auto px-4 py-4">
+      <div className="bg-white dark:bg-gray-800 border-b sticky top-0 z-50 shadow-sm">
+        <div className="max-w-[1920px] mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold">Admin Dashboard</h1>
-              <p className="text-sm text-muted-foreground">
-                Platform management and monitoring
-              </p>
+            <div className="flex items-center gap-3">
+              <div className="bg-primary/10 p-2 rounded-lg">
+                <LayoutDashboard className="w-6 h-6 text-primary" />
+              </div>
+              <div>
+                <h1 className="text-2xl font-bold">Wassel Super Admin</h1>
+                <p className="text-sm text-muted-foreground">
+                  Central Command & Control
+                </p>
+              </div>
             </div>
             <div className="flex items-center gap-3">
-              <Button variant="outline" onClick={loadDashboardStats}>
+              <div className="hidden md:flex items-center gap-2 px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded-full text-xs font-bold animate-pulse">
+                <Radio className="w-3 h-3" />
+                SYSTEM LIVE
+              </div>
+              <Button variant="outline" onClick={loadDashboardStats} size="sm">
                 <Activity className="w-4 h-4 mr-2" />
                 Refresh
               </Button>
-              <Button>
+              <Button size="sm">
                 <Download className="w-4 h-4 mr-2" />
-                Export Report
+                Report
               </Button>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 py-6">
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="mb-6">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="users">Users</TabsTrigger>
-            <TabsTrigger value="trips">Live Trips</TabsTrigger>
-            <TabsTrigger value="disputes">Disputes</TabsTrigger>
-            <TabsTrigger value="financials">Financials</TabsTrigger>
-            <TabsTrigger value="fraud">Fraud Detection</TabsTrigger>
-            <TabsTrigger value="system">System Health</TabsTrigger>
-          </TabsList>
+      <div className="max-w-[1920px] mx-auto px-4 py-6">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <div className="relative">
+            <TabsList className="w-full justify-start overflow-x-auto h-auto p-1 bg-white dark:bg-gray-800 border rounded-xl shadow-sm no-scrollbar">
+              <TabsTrigger value="overview" className="flex-shrink-0">Overview</TabsTrigger>
+              <div className="w-px h-6 bg-gray-200 dark:bg-gray-700 mx-1 flex-shrink-0" />
+              <TabsTrigger value="ops" className="flex-shrink-0 text-red-600 data-[state=active]:bg-red-50 dark:data-[state=active]:bg-red-900/20">Live Ops</TabsTrigger>
+              <TabsTrigger value="financials" className="flex-shrink-0">Financials</TabsTrigger>
+              <TabsTrigger value="drivers" className="flex-shrink-0">Drivers</TabsTrigger>
+              <TabsTrigger value="riders" className="flex-shrink-0">Riders</TabsTrigger>
+              <TabsTrigger value="supply" className="flex-shrink-0">Supply/Demand</TabsTrigger>
+              <TabsTrigger value="support" className="flex-shrink-0">Support</TabsTrigger>
+              <TabsTrigger value="marketing" className="flex-shrink-0">Marketing</TabsTrigger>
+              <TabsTrigger value="fraud" className="flex-shrink-0 text-orange-600 data-[state=active]:bg-orange-50 dark:data-[state=active]:bg-orange-900/20">Fraud</TabsTrigger>
+              <TabsTrigger value="safety" className="flex-shrink-0 text-red-600 data-[state=active]:bg-red-50 dark:data-[state=active]:bg-red-900/20">Safety</TabsTrigger>
+              <TabsTrigger value="compliance" className="flex-shrink-0">Compliance</TabsTrigger>
+              <TabsTrigger value="competition" className="flex-shrink-0">Competition</TabsTrigger>
+              <TabsTrigger value="product" className="flex-shrink-0">Product</TabsTrigger>
+              <div className="w-px h-6 bg-gray-200 dark:bg-gray-700 mx-1 flex-shrink-0" />
+              <TabsTrigger value="users" className="flex-shrink-0">User Mgmt</TabsTrigger>
+              <TabsTrigger value="system" className="flex-shrink-0">System Health</TabsTrigger>
+            </TabsList>
+          </div>
 
-          {/* Overview Tab */}
+          {/* 1. Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
-            {/* Stats Grid */}
             <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Total Users */}
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
                   <CardTitle className="text-sm font-medium">Total Users</CardTitle>
@@ -205,14 +214,9 @@ export function AdminDashboard() {
                   <p className="text-xs text-muted-foreground">
                     <span className="text-green-600">+{stats.users.newToday}</span> new today
                   </p>
-                  <div className="mt-2 flex gap-2 text-xs">
-                    <Badge variant="secondary">{stats.users.drivers} Drivers</Badge>
-                    <Badge variant="secondary">{stats.users.passengers} Passengers</Badge>
-                  </div>
                 </CardContent>
               </Card>
 
-              {/* Active Trips */}
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
                   <CardTitle className="text-sm font-medium">Active Trips</CardTitle>
@@ -220,166 +224,111 @@ export function AdminDashboard() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-2xl font-bold">{stats.trips.active}</div>
-                  <p className="text-xs text-muted-foreground">
-                    {stats.trips.completed} completed today
-                  </p>
-                  <div className="mt-2">
-                    <Badge variant="destructive">{stats.trips.cancelled} cancelled</Badge>
+                  <div className="flex items-center gap-2 mt-1">
+                    <Badge variant="secondary" className="text-xs bg-green-100 text-green-700">Live</Badge>
+                    <span className="text-xs text-muted-foreground">{stats.trips.completed} completed</span>
                   </div>
                 </CardContent>
               </Card>
 
-              {/* Today's Revenue */}
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium">Today's Revenue</CardTitle>
+                  <CardTitle className="text-sm font-medium">Revenue Today</CardTitle>
                   <DollarSign className="w-4 h-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">
-                    AED {stats.financials.todayRevenue.toLocaleString()}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    AED {stats.financials.monthRevenue.toLocaleString()} this month
+                  <div className="text-2xl font-bold">AED {stats.financials.todayRevenue.toLocaleString()}</div>
+                   <p className="text-xs text-muted-foreground">
+                    <span className="text-green-600">+12.5%</span> vs yesterday
                   </p>
-                  <div className="mt-2">
-                    <Badge variant="secondary">
-                      <TrendingUp className="w-3 h-3 mr-1" />
-                      +12.5%
-                    </Badge>
-                  </div>
                 </CardContent>
               </Card>
 
-              {/* Open Disputes */}
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium">Open Disputes</CardTitle>
-                  <AlertTriangle className="w-4 h-4 text-muted-foreground" />
+                  <CardTitle className="text-sm font-medium">System Status</CardTitle>
+                  <Activity className="w-4 h-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{stats.disputes.open}</div>
+                  <div className="text-2xl font-bold text-green-600">{stats.system.uptime}%</div>
                   <p className="text-xs text-muted-foreground">
-                    {stats.disputes.underReview} under review
+                    All systems operational
                   </p>
-                  <div className="mt-2">
-                    <Badge variant="outline">
-                      Avg {stats.disputes.avgResolutionTime}h resolution
-                    </Badge>
-                  </div>
                 </CardContent>
               </Card>
             </div>
 
-            {/* System Health */}
-            <Card>
-              <CardHeader>
-                <CardTitle>System Health</CardTitle>
-                <CardDescription>Real-time platform status</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid md:grid-cols-4 gap-4">
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-medium">Uptime</span>
-                      <Badge variant="default">Healthy</Badge>
-                    </div>
-                    <div className="text-2xl font-bold text-green-600">
-                      {stats.system.uptime}%
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-medium">API Response</span>
-                      <Badge variant="default">Good</Badge>
-                    </div>
-                    <div className="text-2xl font-bold">
-                      {stats.system.apiResponseTime}ms
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-medium">Error Rate</span>
-                      <Badge variant="default">Low</Badge>
-                    </div>
-                    <div className="text-2xl font-bold">
-                      {stats.system.errorRate}%
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-medium">Active Users</span>
-                      <Badge variant="secondary">Live</Badge>
-                    </div>
-                    <div className="text-2xl font-bold">
-                      {stats.system.activeConnections}
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Recent Activity */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Recent Activity</CardTitle>
-                <CardDescription>Latest platform events</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {[
-                    { type: 'trip', message: 'New trip completed', user: 'Ahmed M.', time: '2 min ago', status: 'success' },
-                    { type: 'user', message: 'New driver registered', user: 'Sarah K.', time: '5 min ago', status: 'info' },
-                    { type: 'dispute', message: 'Dispute filed', user: 'Mohammed A.', time: '12 min ago', status: 'warning' },
-                    { type: 'payment', message: 'Payout processed', user: 'Driver #1234', time: '15 min ago', status: 'success' },
-                    { type: 'system', message: 'System backup completed', user: 'System', time: '1 hour ago', status: 'info' },
-                  ].map((activity, i) => (
-                    <div key={i} className="flex items-center justify-between p-3 bg-muted rounded-lg">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-2 h-2 rounded-full ${
-                          activity.status === 'success' ? 'bg-green-500' :
-                          activity.status === 'warning' ? 'bg-yellow-500' :
-                          'bg-blue-500'
-                        }`} />
-                        <div>
-                          <p className="font-medium text-sm">{activity.message}</p>
-                          <p className="text-xs text-muted-foreground">{activity.user}</p>
-                        </div>
-                      </div>
-                      <span className="text-xs text-muted-foreground">{activity.time}</span>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <RealTimeOperationsDashboard />
+            </div>
           </TabsContent>
 
-          {/* User Management Tab */}
+          {/* 2. Real-Time Operations (GAP-D01) */}
+          <TabsContent value="ops" className="min-h-[600px]">
+            <RealTimeOperationsDashboard />
+          </TabsContent>
+
+          {/* 3. Financials (GAP-D02) */}
+          <TabsContent value="financials">
+            <FinancialDashboard />
+          </TabsContent>
+
+          {/* 4. Drivers (GAP-D03) */}
+          <TabsContent value="drivers">
+            <DriverPerformanceDashboard />
+          </TabsContent>
+
+          {/* 5. Riders (GAP-D04) */}
+          <TabsContent value="riders">
+            <RiderBehaviorDashboard />
+          </TabsContent>
+
+          {/* 6. Supply & Demand (GAP-D05) */}
+          <TabsContent value="supply">
+            <SupplyDemandDashboard />
+          </TabsContent>
+
+          {/* 7. Support (GAP-D06) */}
+          <TabsContent value="support">
+            <CustomerSupportDashboard />
+          </TabsContent>
+
+          {/* 8. Marketing (GAP-D07) */}
+          <TabsContent value="marketing">
+            <MarketingDashboard />
+          </TabsContent>
+
+          {/* 9. Fraud (GAP-D08) */}
+          <TabsContent value="fraud">
+            <FraudDetectionDashboard />
+          </TabsContent>
+
+          {/* 10. Safety (GAP-D09) */}
+          <TabsContent value="safety">
+            <SafetyIncidentsDashboard />
+          </TabsContent>
+
+          {/* 11. Competition (GAP-D10) */}
+          <TabsContent value="competition">
+            <CompetitiveIntelligenceDashboard />
+          </TabsContent>
+
+          {/* 12. Product (GAP-D11) */}
+          <TabsContent value="product">
+            <ProductAnalyticsDashboard />
+          </TabsContent>
+
+          {/* 13. Compliance (GAP-D12) */}
+          <TabsContent value="compliance">
+            <RegulatoryComplianceDashboard />
+          </TabsContent>
+
+          {/* Legacy: User Management */}
           <TabsContent value="users">
             <UserManagement />
           </TabsContent>
 
-          {/* Trip Monitoring Tab */}
-          <TabsContent value="trips">
-            <TripMonitoring />
-          </TabsContent>
-
-          {/* Dispute Management Tab */}
-          <TabsContent value="disputes">
-            <DisputeManagement />
-          </TabsContent>
-
-          {/* Financial Reports Tab */}
-          <TabsContent value="financials">
-            <FinancialReports />
-          </TabsContent>
-
-          {/* Fraud Detection Tab */}
-          <TabsContent value="fraud">
-            <FraudDetection />
-          </TabsContent>
-
-          {/* System Health Tab */}
+          {/* Legacy: System Health */}
           <TabsContent value="system">
             <SystemHealth />
           </TabsContent>

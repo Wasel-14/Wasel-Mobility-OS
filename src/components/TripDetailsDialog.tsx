@@ -8,6 +8,7 @@ import { MapComponent } from './MapComponent';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { toast } from 'sonner@2.0.3';
 import { useLanguage } from '../contexts/LanguageContext';
+import { communicationService } from '../services/communicationService';
 
 interface TripStop {
   label: string;

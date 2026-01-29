@@ -3,6 +3,8 @@ import { cors } from "npm:hono/cors";
 import { logger } from "npm:hono/logger";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import * as kv from "./kv_store.tsx";
+import Stripe from "npm:stripe@14";
+import * as twilio from "./twilio.ts";
 
 const app = new Hono();
 
@@ -10,6 +12,12 @@ const app = new Hono();
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const supabase = createClient(supabaseUrl, supabaseServiceRoleKey);
+
+// Initialize Stripe (you'll need to add STRIPE_SECRET_KEY to Supabase secrets)
+const stripeSecretKey = Deno.env.get('STRIPE_SECRET_KEY');
+const stripe = stripeSecretKey ? new Stripe(stripeSecretKey, {
+  apiVersion: '2023-10-16',
+}) : null;
 
 // Enable logger
 app.use('*', logger(console.log));
@@ -1178,6 +1186,135 @@ app.post("/make-server-0b1f4071/payments/process", async (c) => {
     return c.json({ success: true, transaction_id: transactionId });
   } catch (error) {
     return c.json({ error: 'Payment failed' }, 500);
+  }
+});
+
+// ==================== STRIPE PAYMENT INTEGRATION ====================
+
+// Create Payment Intent
+app.post("/make-server-0b1f4071/stripe/create-payment-intent", async (c) => {
+  try {
+    const authHeader = c.req.header('Authorization');
+    const user = await getAuthenticatedUser(authHeader);
+    if (!user) return c.json({ error: 'Unauthorized' }, 401);
+
+    if (!stripe) {
+      return c.json({ error: 'Stripe not configured' }, 503);
+    }
+
+    const { amount, currency, description, metadata } = await c.req.json();
+
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount, // Already in smallest unit (fils)
+      currency: currency || 'aed',
+      description,
+      metadata: {
+        user_id: user.id,
+        ...metadata,
+      },
+    });
+
+    return c.json({
+      clientSecret: paymentIntent.client_secret,
+      paymentIntentId: paymentIntent.id,
+    });
+  } catch (error) {
+    console.error('Error creating payment intent:', error);
+    return c.json({ error: 'Failed to create payment intent' }, 500);
+  }
+});
+
+// Create Setup Intent (for saving cards)
+app.post("/make-server-0b1f4071/stripe/create-setup-intent", async (c) => {
+  try {
+    const authHeader = c.req.header('Authorization');
+    const user = await getAuthenticatedUser(authHeader);
+    if (!user) return c.json({ error: 'Unauthorized' }, 401);
+
+    if (!stripe) {
+      return c.json({ error: 'Stripe not configured' }, 503);
+    }
+
+    // Get or create Stripe customer
+    let customerId = await kv.get(`stripe_customer:${user.id}`);
+    
+    if (!customerId) {
+      const profile = await kv.get(`profile:${user.id}`);
+      const customer = await stripe.customers.create({
+        email: profile?.email || user.email,
+        metadata: { user_id: user.id },
+      });
+      customerId = customer.id;
+      await kv.set(`stripe_customer:${user.id}`, customerId);
+    }
+
+    const setupIntent = await stripe.setupIntents.create({
+      customer: customerId as string,
+      payment_method_types: ['card'],
+    });
+
+    return c.json({
+      clientSecret: setupIntent.client_secret,
+    });
+  } catch (error) {
+    console.error('Error creating setup intent:', error);
+    return c.json({ error: 'Failed to create setup intent' }, 500);
+  }
+});
+
+// Get Payment Methods
+app.get("/make-server-0b1f4071/stripe/payment-methods", async (c) => {
+  try {
+    const authHeader = c.req.header('Authorization');
+    const user = await getAuthenticatedUser(authHeader);
+    if (!user) return c.json({ error: 'Unauthorized' }, 401);
+
+    if (!stripe) {
+      return c.json({ error: 'Stripe not configured' }, 503);
+    }
+
+    const customerId = await kv.get(`stripe_customer:${user.id}`);
+    
+    if (!customerId) {
+      return c.json([]);
+    }
+
+    const paymentMethods = await stripe.paymentMethods.list({
+      customer: customerId as string,
+      type: 'card',
+    });
+
+    return c.json(paymentMethods.data.map(pm => ({
+      id: pm.id,
+      brand: pm.card?.brand,
+      last4: pm.card?.last4,
+      expMonth: pm.card?.exp_month,
+      expYear: pm.card?.exp_year,
+    })));
+  } catch (error) {
+    console.error('Error fetching payment methods:', error);
+    return c.json({ error: 'Failed to fetch payment methods' }, 500);
+  }
+});
+
+// Delete Payment Method
+app.delete("/make-server-0b1f4071/stripe/payment-methods/:paymentMethodId", async (c) => {
+  try {
+    const authHeader = c.req.header('Authorization');
+    const user = await getAuthenticatedUser(authHeader);
+    if (!user) return c.json({ error: 'Unauthorized' }, 401);
+
+    if (!stripe) {
+      return c.json({ error: 'Stripe not configured' }, 503);
+    }
+
+    const paymentMethodId = c.req.param('paymentMethodId');
+    await stripe.paymentMethods.detach(paymentMethodId);
+
+    return c.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting payment method:', error);
+    return c.json({ error: 'Failed to delete payment method' }, 500);
   }
 });
 

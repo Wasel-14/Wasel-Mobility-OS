@@ -439,7 +439,7 @@ export function LuxuryRides() {
                   
                   <div className="space-y-2 text-sm border-t border-amber-200 dark:border-amber-800 pt-4">
                     <div className="flex justify-between">
-                      <span>Vehicle rental ({duration}h)</span>
+                      <span>Chauffeur Service ({duration}h)</span>
                       <span className="font-semibold">AED {selectedVehicle.hourlyRate * parseInt(duration)}</span>
                     </div>
                     {selectedAmenities.length > 0 && (

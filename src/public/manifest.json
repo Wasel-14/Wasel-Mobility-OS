@@ -1,60 +1,126 @@
 {
+  "name": "Wassel - Ride Sharing & Super App",
   "short_name": "Wassel",
-  "name": "Wassel - Ride Sharing Platform",
-  "description": "Smart, bilingual ride-sharing platform with AI-powered features",
-  "icons": [
-    {
-      "src": "/icon-192x192.png",
-      "type": "image/png",
-      "sizes": "192x192",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/icon-512x512.png",
-      "type": "image/png",
-      "sizes": "512x512",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/apple-touch-icon.png",
-      "type": "image/png",
-      "sizes": "180x180"
-    }
-  ],
+  "description": "Premium bilingual ride-sharing platform with 12 specialized services including carpooling, delivery, medical transport, and more. Experience seamless travel across the Middle East.",
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#6366f1",
   "background_color": "#ffffff",
+  "theme_color": "#006666",
   "orientation": "portrait-primary",
-  "categories": ["travel", "transportation"],
-  "lang": "en-US",
   "dir": "auto",
+  "lang": "en",
   "scope": "/",
-  "prefer_related_applications": false,
-  "screenshots": [
+  "categories": ["travel", "transportation", "business"],
+  "icons": [
     {
-      "src": "/screenshot-1.png",
+      "src": "/icons/icon-72x72.png",
+      "sizes": "72x72",
       "type": "image/png",
-      "sizes": "540x720",
-      "label": "Home Screen"
+      "purpose": "any maskable"
     },
     {
-      "src": "/screenshot-2.png",
+      "src": "/icons/icon-96x96.png",
+      "sizes": "96x96",
       "type": "image/png",
-      "sizes": "540x720",
-      "label": "Trip Booking"
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-128x128.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-144x144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-152x152.png",
+      "sizes": "152x152",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-384x384.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/desktop-1.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Wassel Dashboard"
+    },
+    {
+      "src": "/screenshots/mobile-1.png",
+      "sizes": "750x1334",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Find Rides"
+    },
+    {
+      "src": "/screenshots/mobile-2.png",
+      "sizes": "750x1334",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Book Services"
     }
   ],
   "shortcuts": [
     {
-      "name": "Book Ride",
-      "short_name": "Ride",
-      "description": "Book a ride now",
-      "url": "/?action=book-ride",
+      "name": "Find Ride",
+      "short_name": "Find",
+      "description": "Search for available rides",
+      "url": "/?action=find-ride",
       "icons": [
         {
-          "src": "/icon-192x192.png",
-          "sizes": "192x192"
+          "src": "/icons/shortcut-find.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Offer Ride",
+      "short_name": "Offer",
+      "description": "Publish a ride",
+      "url": "/?action=offer-ride",
+      "icons": [
+        {
+          "src": "/icons/shortcut-offer.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Messages",
+      "short_name": "Chat",
+      "description": "View messages",
+      "url": "/?action=messages",
+      "icons": [
+        {
+          "src": "/icons/shortcut-messages.png",
+          "sizes": "96x96",
+          "type": "image/png"
         }
       ]
     },
@@ -65,12 +131,15 @@
       "url": "/?action=my-trips",
       "icons": [
         {
-          "src": "/icon-192x192.png",
-          "sizes": "192x192"
+          "src": "/icons/shortcut-trips.png",
+          "sizes": "96x96",
+          "type": "image/png"
         }
       ]
     }
   ],
+  "related_applications": [],
+  "prefer_related_applications": false,
   "share_target": {
     "action": "/share",
     "method": "POST",
@@ -80,5 +149,11 @@
       "text": "text",
       "url": "url"
     }
-  }
+  },
+  "protocol_handlers": [
+    {
+      "protocol": "web+wassel",
+      "url": "/?action=%s"
+    }
+  ]
 }

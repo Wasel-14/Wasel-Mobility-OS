@@ -10,6 +10,7 @@ import { ImageWithFallback } from './figma/ImageWithFallback';
 interface LandingPageProps {
   onGetStarted: () => void;
   onLogin: () => void;
+  onServiceNavigate?: (serviceId: string) => void;
 }
 
 const testimonials = [
@@ -36,7 +37,18 @@ const testimonials = [
   }
 ];
 
-export function LandingPage({ onGetStarted, onLogin }: LandingPageProps) {
+export function LandingPage({ onGetStarted, onLogin, onServiceNavigate }: LandingPageProps) {
+  const handleServiceClick = (serviceId: string) => {
+    // If user clicks service, navigate them to login/signup first if not authenticated
+    // Or if already authenticated, navigate directly to service
+    if (onServiceNavigate) {
+      onServiceNavigate(serviceId);
+    } else {
+      // Default behavior: go to signup
+      onGetStarted();
+    }
+  };
+
   return (
     <div className="min-h-screen bg-white selection:bg-primary/30">
       {/* Dynamic Background */}
@@ -263,7 +275,7 @@ export function LandingPage({ onGetStarted, onLogin }: LandingPageProps) {
 
       {/* Services Grid Section */}
       <div id="services">
-        <ServicesGrid />
+        <ServicesGrid onServiceClick={handleServiceClick} />
       </div>
 
       {/* Features Section */}

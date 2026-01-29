@@ -18,9 +18,12 @@ interface AuthPageProps {
 }
 
 export function AuthPage({ onSuccess, onBack, initialTab = 'signup' }: AuthPageProps) {
-  const { signUp, signIn, signInWithGoogle, signInWithFacebook } = useAuth();
+  const { signUp, signIn, signInWithGoogle, signInWithFacebook, resetPassword } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string>('');
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetEmailSent, setResetEmailSent] = useState(false);
 
   // Signup form state
   const [signupData, setSignupData] = useState({
@@ -128,6 +131,27 @@ export function AuthPage({ onSuccess, onBack, initialTab = 'signup' }: AuthPageP
       }
     } catch (err) {
       setError('An unexpected error occurred');
+      setIsLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setIsLoading(true);
+    try {
+      const { error } = await resetPassword(resetEmail);
+      if (error) {
+        setError(error.message || 'Failed to send reset email');
+        toast.error('Failed to send reset email');
+      } else {
+        setResetEmailSent(true);
+        toast.success('Reset email sent successfully!');
+      }
+    } catch (err) {
+      setError('An unexpected error occurred');
+      toast.error('An unexpected error occurred');
+    } finally {
       setIsLoading(false);
     }
   };
@@ -291,7 +315,7 @@ export function AuthPage({ onSuccess, onBack, initialTab = 'signup' }: AuthPageP
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <Label>Password</Label>
-                      <button type="button" className="text-sm text-teal-600 hover:text-teal-700">
+                      <button type="button" className="text-sm text-teal-600 hover:text-teal-700" onClick={() => setShowForgotPassword(true)}>
                         Forgot?
                       </button>
                     </div>
@@ -370,6 +394,79 @@ export function AuthPage({ onSuccess, onBack, initialTab = 'signup' }: AuthPageP
         <p className="text-center text-sm text-gray-600 mt-6">
           By signing up, you agree to our commitment to safe and sustainable travel
         </p>
+
+        {showForgotPassword && (
+          <div className="mt-4">
+            <Card className="shadow-xl">
+              <CardHeader className="text-center">
+                <div className="flex justify-start mb-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setShowForgotPassword(false);
+                      setResetEmailSent(false);
+                      setResetEmail('');
+                      setError('');
+                    }}
+                  >
+                    <ArrowLeft className="w-4 h-4 mr-2" />
+                    Back
+                  </Button>
+                </div>
+                <CardTitle className="text-2xl">Reset Password</CardTitle>
+                <CardDescription>Enter your email to reset your password</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {error && !resetEmailSent && (
+                  <Alert variant="destructive" className="mb-4">
+                    <AlertOctagon className="h-4 w-4" />
+                    <AlertDescription>{error}</AlertDescription>
+                  </Alert>
+                )}
+                {resetEmailSent ? (
+                  <div className="text-center py-4">
+                    <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <MailCheck className="w-8 h-8 text-green-600" />
+                    </div>
+                    <p className="text-lg font-semibold mb-2">Check Your Email</p>
+                    <p className="text-sm text-gray-600">
+                      A password reset link has been sent to <strong>{resetEmail}</strong>
+                    </p>
+                    <p className="text-sm text-gray-500 mt-2">
+                      Please check your inbox and follow the instructions to reset your password.
+                    </p>
+                  </div>
+                ) : (
+                  <form onSubmit={handleForgotPassword} className="space-y-4">
+                    <div className="space-y-2">
+                      <Label>Email</Label>
+                      <div className="relative">
+                        <MailCheck className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                        <Input 
+                          type="email" 
+                          placeholder="ahmed@example.com" 
+                          className="pl-10"
+                          required 
+                          value={resetEmail}
+                          onChange={(e) => setResetEmail(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <Button 
+                      type="submit" 
+                      className="w-full bg-teal-600 hover:bg-teal-700"
+                      disabled={isLoading}
+                    >
+                      {isLoading ? 'Sending Reset Email...' : 'Send Reset Email'}
+                    </Button>
+                  </form>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
       </div>
     </div>
   );

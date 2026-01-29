@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, memo, useCallback } from 'react';
 import { BellDot, Menu, CircleUserRound, ChevronDown, X, Languages } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { Logo } from './Logo';
@@ -16,7 +16,7 @@ interface HeaderProps {
   isSidebarOpen?: boolean;
 }
 
-export function Header({ onMenuClick, onNavigate, isSidebarOpen = false }: HeaderProps) {
+export const Header = memo(function Header({ onMenuClick, onNavigate, isSidebarOpen = false }: HeaderProps) {
   const { unreadCount } = useNotifications();
   const { profile, updateProfile } = useAuth();
   const { language, setLanguage, t } = useLanguage();
@@ -27,12 +27,13 @@ export function Header({ onMenuClick, onNavigate, isSidebarOpen = false }: Heade
   const [completedSteps, setCompletedSteps] = useState<number[]>([1]); 
   const [currentStep, setCurrentStep] = useState(2); 
 
+  // Close language menu when clicking outside - memoized
+  const handleClickOutside = useCallback(() => {
+    if (showLanguageMenu) setShowLanguageMenu(false);
+  }, [showLanguageMenu]);
+
   // Close language menu when clicking outside
   useEffect(() => {
-    const handleClickOutside = () => {
-      if (showLanguageMenu) setShowLanguageMenu(false);
-    };
-    
     if (showLanguageMenu) {
       document.addEventListener('click', handleClickOutside);
     }
@@ -40,7 +41,7 @@ export function Header({ onMenuClick, onNavigate, isSidebarOpen = false }: Heade
     return () => {
       document.removeEventListener('click', handleClickOutside);
     };
-  }, [showLanguageMenu]);
+  }, [showLanguageMenu, handleClickOutside]);
 
   // Sync with profile data
   useEffect(() => {
@@ -57,13 +58,15 @@ export function Header({ onMenuClick, onNavigate, isSidebarOpen = false }: Heade
   // Auto-hide when all steps completed
   useEffect(() => {
     if (completedSteps.length === 5) {
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         setShowJourneyProgress(false);
       }, 5000); // Hide after 5 seconds when complete
+      
+      return () => clearTimeout(timer);
     }
   }, [completedSteps]);
 
-  const saveProgress = async (completed: number[], current: number) => {
+  const saveProgress = useCallback(async (completed: number[], current: number) => {
     // Optimistic update
     setCompletedSteps(completed);
     setCurrentStep(current);
@@ -76,9 +79,9 @@ export function Header({ onMenuClick, onNavigate, isSidebarOpen = false }: Heade
         onboarding_current_step: current
       });
     }
-  };
+  }, [profile, updateProfile]);
 
-  const handleNavigate = (page: string) => {
+  const handleNavigate = useCallback((page: string) => {
     onNavigate?.(page);
     
     // Update current step based on navigation
@@ -111,7 +114,7 @@ export function Header({ onMenuClick, onNavigate, isSidebarOpen = false }: Heade
     if (changed) {
       saveProgress(newCompleted, newCurrent);
     }
-  };
+  }, [completedSteps, currentStep, saveProgress, onNavigate]);
 
   return (
     <>
@@ -242,4 +245,4 @@ export function Header({ onMenuClick, onNavigate, isSidebarOpen = false }: Heade
       </AnimatePresence>
     </>
   );
-}
+});

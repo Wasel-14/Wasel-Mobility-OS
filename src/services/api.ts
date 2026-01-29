@@ -12,12 +12,17 @@ export const supabase = supabaseClient;
 
 // Helper to get current user ID and session token
 async function getAuthDetails() {
-  const { data: { session }, error } = await supabase.auth.getSession();
-  if (error || !session) throw new Error('Not authenticated');
-  return { 
-    token: session.access_token,
-    userId: session.user.id
-  };
+  try {
+    const { data: { session }, error } = await supabase.auth.getSession();
+    if (error || !session) throw new Error('Not authenticated');
+    return { 
+      token: session.access_token,
+      userId: session.user.id
+    };
+  } catch (error) {
+    // Re-throw the error so calling functions can handle it
+    throw error;
+  }
 }
 
 // ============ AUTH API ============
@@ -379,6 +384,29 @@ export const notificationsAPI = {
         headers: { 'Authorization': `Bearer ${token}` }
     });
     if (!response.ok) throw new Error('Failed to mark notification as read');
+    return await response.json();
+  },
+
+  async createNotification(data: {
+    title: string;
+    message: string;
+    type: string;
+    priority?: 'low' | 'medium' | 'high' | 'urgent';
+    action_url?: string;
+  }) {
+    const { token } = await getAuthDetails();
+    const response = await fetch(`${API_URL}/notifications`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to create notification');
+    }
     return await response.json();
   }
 };

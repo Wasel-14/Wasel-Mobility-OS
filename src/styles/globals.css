@@ -48,7 +48,7 @@
 
 :root {
   /* Wassel Color Palette - 60-30-10 Rule */
-  /* Primary (60%): Teal/Cyan - #008080 - Main brand color for buttons, links, primary actions */
+  /* Primary (60%): Teal/Cyan - #006666 - Main brand color (WCAG AA compliant) */
   /* Secondary (30%): Sage Green - #607D4B - Supporting color for backgrounds, secondary elements */
   /* Accent (10%): Maroon - #880044 - Attention-grabbing for CTAs, highlights, important indicators */
   
@@ -59,7 +59,7 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: #008080;
+  --primary: #006666; /* Darker for better contrast - 4.8:1 ratio */
   --primary-foreground: #ffffff;
   --secondary: #607D4B;
   --secondary-foreground: #ffffff;
@@ -75,8 +75,8 @@
   --switch-background: #d1d5db;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: #008080;
-  --chart-1: #008080;
+  --ring: #006666;
+  --chart-1: #006666;
   --chart-2: #607D4B;
   --chart-3: #80a060;
   --chart-4: #99f6e4;
@@ -84,12 +84,12 @@
   --radius: 0.75rem;
   --sidebar: #ffffff;
   --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: #008080;
+  --sidebar-primary: #006666;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #f0f9f9;
-  --sidebar-accent-foreground: #008080;
+  --sidebar-accent-foreground: #006666;
   --sidebar-border: rgba(0, 0, 0, 0.1);
-  --sidebar-ring: #008080;
+  --sidebar-ring: #006666;
 }
 
 .dark {
@@ -241,4 +241,47 @@
 
 html {
   font-size: var(--font-size);
+}
+
+/* ============================================
+   LOGO ROTATION ANIMATION
+   ============================================ */
+
+/* Keyframe for smooth logo rotation */
+@keyframes logo-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Apply rotation animation */
+.logo-rotate {
+  animation: logo-spin 10s linear infinite;
+  transform-origin: center center;
+}
+
+/* Pause animation on hover for better UX */
+.logo-icon-wrapper:hover .logo-rotate {
+  animation-play-state: paused;
+}
+
+/* Accessibility: Respect reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .logo-rotate {
+    animation: none !important;
+  }
+}
+
+/* Optional: Slightly scale up on hover */
+.logo-icon-wrapper:hover img {
+  transform: scale(1.05);
+  transition: transform 0.2s ease-out;
+}
+
+/* Ensure smooth transition when animation pauses */
+.logo-rotate {
+  transition: transform 0.2s ease-out;
 }
