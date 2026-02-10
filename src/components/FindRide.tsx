@@ -48,6 +48,40 @@ export function FindRide() {
   });
 
   const handleSearch = () => {
+      // Validate search inputs
+      if (!searchFrom || !searchTo) {
+        toast.error('Please enter both pickup and destination locations');
+        return;
+      }
+      
+      if (!searchDate) {
+        toast.error('Please select a travel date');
+        return;
+      }
+      
+      // Check if date is in the past
+      const selectedDate = new Date(searchDate);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      
+      if (selectedDate < today) {
+        toast.error('Please select a future date');
+        return;
+      }
+      
+      // Validate passengers
+      const numPassengers = parseInt(passengers);
+      if (isNaN(numPassengers) || numPassengers < 1) {
+        toast.error('Please enter a valid number of passengers');
+        return;
+      }
+      
+      if (numPassengers > 8) {
+        toast.error('Maximum 8 passengers per booking');
+        return;
+      }
+      
+      // Proceed with search
       searchTrips();
   };
 

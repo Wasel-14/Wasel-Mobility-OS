@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, memo } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 
 // Load Leaflet CSS dynamically
@@ -28,38 +28,7 @@ interface MapComponentProps {
   className?: string;
 }
 
-// Memoize icon creation to avoid recreating on every render
-const createIcon = (type: string, color: string) => {
-  return L.divIcon({
-    className: 'custom-marker',
-    html: `
-      <div style="
-        background-color: ${color};
-        width: 32px;
-        height: 32px;
-        border-radius: 50% 50% 50% 0;
-        border: 3px solid white;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-        transform: rotate(-45deg);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      ">
-        <div style="
-          transform: rotate(45deg);
-          color: white;
-          font-size: 14px;
-          font-weight: bold;
-        ">${type === 'start' ? 'A' : type === 'destination' ? 'B' : type === 'current' ? '●' : '◉'}</div>
-      </div>
-    `,
-    iconSize: [32, 32],
-    iconAnchor: [16, 32],
-    popupAnchor: [0, -32],
-  });
-};
-
-export const MapComponent = memo(function MapComponent({ 
+export function MapComponent({ 
   locations, 
   showRoute = true, 
   center, 
@@ -69,8 +38,6 @@ export const MapComponent = memo(function MapComponent({
 }: MapComponentProps) {
   const mapRef = useRef<L.Map | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
-  const markersRef = useRef<L.Marker[]>([]);
-  const polylineRef = useRef<L.Polyline | null>(null);
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -94,21 +61,50 @@ export const MapComponent = memo(function MapComponent({
       map.remove();
       mapRef.current = null;
     };
-  }, []); // Only initialize once
+  }, []);
 
   useEffect(() => {
     if (!mapRef.current || locations.length === 0) return;
 
     const map = mapRef.current;
 
-    // Clear existing markers and polylines
-    markersRef.current.forEach(marker => marker.remove());
-    markersRef.current = [];
-    
-    if (polylineRef.current) {
-      polylineRef.current.remove();
-      polylineRef.current = null;
-    }
+    // Clear existing layers except tile layer
+    map.eachLayer((layer) => {
+      if (layer instanceof L.Marker || layer instanceof L.Polyline) {
+        map.removeLayer(layer);
+      }
+    });
+
+    // Custom icons for different location types
+    const createIcon = (type: string, color: string) => {
+      return L.divIcon({
+        className: 'custom-marker',
+        html: `
+          <div style="
+            background-color: ${color};
+            width: 32px;
+            height: 32px;
+            border-radius: 50% 50% 50% 0;
+            border: 3px solid white;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            transform: rotate(-45deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          ">
+            <div style="
+              transform: rotate(45deg);
+              color: white;
+              font-size: 14px;
+              font-weight: bold;
+            ">${type === 'start' ? 'A' : type === 'destination' ? 'B' : type === 'current' ? '●' : '◉'}</div>
+          </div>
+        `,
+        iconSize: [32, 32],
+        iconAnchor: [16, 32],
+        popupAnchor: [0, -32],
+      });
+    };
 
     const markers: L.Marker[] = [];
     const routePoints: [number, number][] = [];
@@ -138,8 +134,6 @@ export const MapComponent = memo(function MapComponent({
       routePoints.push([loc.lat, loc.lng]);
     });
 
-    markersRef.current = markers;
-
     // Draw route if requested
     if (showRoute && routePoints.length > 1) {
       const polyline = L.polyline(routePoints, {
@@ -149,7 +143,12 @@ export const MapComponent = memo(function MapComponent({
         smoothFactor: 1,
       }).addTo(map);
 
-      polylineRef.current = polyline;
+      // Add arrow decorators to show direction
+      const arrowDecorator = L.polyline(routePoints, {
+        color: '#008080',
+        weight: 0,
+        opacity: 0,
+      }).addTo(map);
 
       // Fit map to show all markers
       const group = L.featureGroup([...markers, polyline]);
@@ -165,8 +164,6 @@ export const MapComponent = memo(function MapComponent({
       ref={mapContainerRef} 
       style={{ height, width: '100%' }}
       className={`rounded-lg overflow-hidden border border-border ${className}`}
-      role="region"
-      aria-label="Interactive map showing locations"
     />
   );
-});
+}

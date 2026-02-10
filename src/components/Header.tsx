@@ -1,4 +1,4 @@
-import { useEffect, useState, memo, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { BellDot, Menu, CircleUserRound, ChevronDown, X, Languages } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { Logo } from './Logo';
@@ -16,7 +16,7 @@ interface HeaderProps {
   isSidebarOpen?: boolean;
 }
 
-export const Header = memo(function Header({ onMenuClick, onNavigate, isSidebarOpen = false }: HeaderProps) {
+export function Header({ onMenuClick, onNavigate, isSidebarOpen = false }: HeaderProps) {
   const { unreadCount } = useNotifications();
   const { profile, updateProfile } = useAuth();
   const { language, setLanguage, t } = useLanguage();
@@ -27,13 +27,12 @@ export const Header = memo(function Header({ onMenuClick, onNavigate, isSidebarO
   const [completedSteps, setCompletedSteps] = useState<number[]>([1]); 
   const [currentStep, setCurrentStep] = useState(2); 
 
-  // Close language menu when clicking outside - memoized
-  const handleClickOutside = useCallback(() => {
-    if (showLanguageMenu) setShowLanguageMenu(false);
-  }, [showLanguageMenu]);
-
   // Close language menu when clicking outside
   useEffect(() => {
+    const handleClickOutside = () => {
+      if (showLanguageMenu) setShowLanguageMenu(false);
+    };
+    
     if (showLanguageMenu) {
       document.addEventListener('click', handleClickOutside);
     }
@@ -41,7 +40,7 @@ export const Header = memo(function Header({ onMenuClick, onNavigate, isSidebarO
     return () => {
       document.removeEventListener('click', handleClickOutside);
     };
-  }, [showLanguageMenu, handleClickOutside]);
+  }, [showLanguageMenu]);
 
   // Sync with profile data
   useEffect(() => {
@@ -58,15 +57,13 @@ export const Header = memo(function Header({ onMenuClick, onNavigate, isSidebarO
   // Auto-hide when all steps completed
   useEffect(() => {
     if (completedSteps.length === 5) {
-      const timer = setTimeout(() => {
+      setTimeout(() => {
         setShowJourneyProgress(false);
       }, 5000); // Hide after 5 seconds when complete
-      
-      return () => clearTimeout(timer);
     }
   }, [completedSteps]);
 
-  const saveProgress = useCallback(async (completed: number[], current: number) => {
+  const saveProgress = async (completed: number[], current: number) => {
     // Optimistic update
     setCompletedSteps(completed);
     setCurrentStep(current);
@@ -79,9 +76,9 @@ export const Header = memo(function Header({ onMenuClick, onNavigate, isSidebarO
         onboarding_current_step: current
       });
     }
-  }, [profile, updateProfile]);
+  };
 
-  const handleNavigate = useCallback((page: string) => {
+  const handleNavigate = (page: string) => {
     onNavigate?.(page);
     
     // Update current step based on navigation
@@ -114,7 +111,7 @@ export const Header = memo(function Header({ onMenuClick, onNavigate, isSidebarO
     if (changed) {
       saveProgress(newCompleted, newCurrent);
     }
-  }, [completedSteps, currentStep, saveProgress, onNavigate]);
+  };
 
   return (
     <>
@@ -126,11 +123,15 @@ export const Header = memo(function Header({ onMenuClick, onNavigate, isSidebarO
               onClick={onMenuClick}
               className="lg:hidden"
             />
-            <Logo size="xs" showText={false} className="lg:hidden" />
-            <div className="hidden sm:block">
-              <h1 className="text-gray-900 dark:text-white font-semibold">Wassel</h1>
-              <p className="text-sm text-gray-500 dark:text-gray-400">واصل</p>
-            </div>
+            {/* Logo visible on all screens - Beautiful rolling eco-city logo */}
+            <Logo 
+              size="sm" 
+              showText={true} 
+              variant="detailed" 
+              rolling={true}
+              className="cursor-pointer" 
+              onClick={() => onNavigate?.('dashboard')} 
+            />
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -245,4 +246,4 @@ export const Header = memo(function Header({ onMenuClick, onNavigate, isSidebarO
       </AnimatePresence>
     </>
   );
-});
+}

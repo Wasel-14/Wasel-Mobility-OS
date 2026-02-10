@@ -1,73 +1,42 @@
 /**
- * Stripe Payment Form Component
- * 
- * Production-ready payment form with:
- * - Card element integration
- * - Payment processing
- * - Error handling
- * - Loading states
+ * Stripe Payment Form - Complete Stripe Elements Integration
+ * Handles payment collection with Stripe's secure payment UI
  */
 
 import { useState, useEffect } from 'react';
-import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { loadStripe, StripeElementsOptions } from '@stripe/stripe-js';
+import {
+  Elements,
+  PaymentElement,
+  useStripe,
+  useElements
+} from '@stripe/react-stripe-js';
+import { INTEGRATION_CONFIG } from '../services/integrations';
 import { Button } from './ui/button';
-import { Label } from './ui/label';
-import { Input } from './ui/input';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Alert, AlertDescription } from './ui/alert';
-import { Loader2, CreditCard, Lock, CheckCircle } from 'lucide-react';
+import { CreditCard, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner@2.0.3';
 
-const STRIPE_PUBLISHABLE_KEY = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
-const stripePromise = STRIPE_PUBLISHABLE_KEY ? loadStripe(STRIPE_PUBLISHABLE_KEY) : null;
+// Initialize Stripe
+const stripePromise = INTEGRATION_CONFIG.stripe.enabled
+  ? loadStripe(INTEGRATION_CONFIG.stripe.publishableKey)
+  : null;
 
-// Card element styling
-const CARD_ELEMENT_OPTIONS = {
-  style: {
-    base: {
-      fontSize: '16px',
-      color: '#1f2937',
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-      '::placeholder': {
-        color: '#9ca3af',
-      },
-      iconColor: '#008080',
-    },
-    invalid: {
-      color: '#dc2626',
-      iconColor: '#dc2626',
-    },
-  },
-  hidePostalCode: false,
-};
-
-interface PaymentFormProps {
-  amount: number; // in AED
+interface StripePaymentFormProps {
+  amount: number;
   currency?: string;
-  description?: string;
-  onSuccess: (paymentIntentId: string) => void;
-  onError: (error: string) => void;
-  buttonText?: string;
-  saveCard?: boolean;
+  tripId?: string;
+  onSuccess?: (paymentIntentId: string) => void;
+  onError?: (error: string) => void;
 }
 
-function PaymentForm({ 
-  amount, 
-  currency = 'AED', 
-  description = 'Payment',
-  onSuccess, 
-  onError,
-  buttonText = 'Pay Now',
-  saveCard = false,
-}: PaymentFormProps) {
+function PaymentForm({ amount, currency = 'aed', tripId, onSuccess, onError }: StripePaymentFormProps) {
   const stripe = useStripe();
   const elements = useElements();
-  
-  const [loading, setLoading] = useState(false);
-  const [cardholderName, setCardholderName] = useState('');
-  const [cardComplete, setCardComplete] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [succeeded, setSucceeded] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,216 +45,198 @@ function PaymentForm({
       return;
     }
 
-    if (!cardholderName.trim()) {
-      setError('Please enter cardholder name');
-      return;
-    }
-
-    const cardElement = elements.getElement(CardElement);
-    if (!cardElement) {
-      return;
-    }
-
     setProcessing(true);
-    setError(null);
+    setErrorMessage(null);
 
     try {
-      // Create payment intent on backend
-      const response = await fetch(
-        'https://djccmatubyudeosrngm.supabase.co/functions/v1/make-server-0b1f4071/stripe/create-payment-intent',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-          },
-          body: JSON.stringify({
-            amount: Math.round(amount * 100), // Convert to fils
-            currency: currency.toLowerCase(),
-            description,
-          }),
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error('Failed to create payment intent');
-      }
-
-      const { clientSecret } = await response.json();
-
-      // Confirm payment
-      const result = await stripe.confirmCardPayment(clientSecret, {
-        payment_method: {
-          card: cardElement,
-          billing_details: {
-            name: cardholderName,
-          },
+      const { error, paymentIntent } = await stripe.confirmPayment({
+        elements,
+        confirmParams: {
+          return_url: `${window.location.origin}/payment-success`,
         },
+        redirect: 'if_required',
       });
 
-      if (result.error) {
-        setError(result.error.message || 'Payment failed');
-        onError(result.error.message || 'Payment failed');
-        toast.error(result.error.message || 'Payment failed');
-      } else if (result.paymentIntent?.status === 'succeeded') {
+      if (error) {
+        setErrorMessage(error.message || 'Payment failed');
+        onError?.(error.message || 'Payment failed');
+        toast.error(error.message || 'Payment failed');
+      } else if (paymentIntent && paymentIntent.status === 'succeeded') {
+        setSucceeded(true);
         toast.success('Payment successful!');
-        onSuccess(result.paymentIntent.id);
-      } else {
-        setError('Payment failed. Please try again.');
-        onError('Payment failed');
+        onSuccess?.(paymentIntent.id);
       }
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Payment failed';
-      setError(errorMessage);
-      onError(errorMessage);
-      toast.error(errorMessage);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'An unexpected error occurred');
+      onError?.(err.message || 'An unexpected error occurred');
+      toast.error(err.message || 'An unexpected error occurred');
     } finally {
       setProcessing(false);
     }
   };
 
+  if (succeeded) {
+    return (
+      <div className="text-center py-8">
+        <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
+        <h3 className="text-xl font-semibold mb-2">Payment Successful!</h3>
+        <p className="text-muted-foreground">
+          Your payment of {amount} {currency.toUpperCase()} has been processed.
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Security Badge */}
-      <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
-        <div className="flex items-center gap-2">
-          <Lock className="w-4 h-4 text-green-600 dark:text-green-400" />
-          <span className="text-sm font-medium text-green-800 dark:text-green-200">
-            Secure Payment with Stripe
-          </span>
-        </div>
-      </div>
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <PaymentElement
+        options={{
+          layout: 'tabs',
+        }}
+      />
 
-      {/* Amount Display */}
-      <div className="p-4 bg-primary/10 rounded-lg">
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">Amount to pay:</span>
-          <span className="text-2xl font-bold text-primary">
-            {currency} {amount.toFixed(2)}
-          </span>
-        </div>
-        {description && (
-          <p className="text-xs text-muted-foreground mt-1">{description}</p>
-        )}
-      </div>
-
-      {/* Cardholder Name */}
-      <div className="space-y-2">
-        <Label htmlFor="cardholderName">Cardholder Name</Label>
-        <Input
-          id="cardholderName"
-          type="text"
-          placeholder="Full name on card"
-          value={cardholderName}
-          onChange={(e) => setCardholderName(e.target.value)}
-          disabled={processing}
-          required
-        />
-      </div>
-
-      {/* Card Element */}
-      <div className="space-y-2">
-        <Label>Card Details</Label>
-        <div className="p-3 border rounded-lg bg-white dark:bg-gray-950">
-          <CardElement
-            options={CARD_ELEMENT_OPTIONS}
-            onChange={(e) => {
-              setCardComplete(e.complete);
-              if (e.error) {
-                setError(e.error.message);
-              } else {
-                setError(null);
-              }
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Save Card Option */}
-      {saveCard && (
-        <div className="flex items-center space-x-2">
-          <input
-            type="checkbox"
-            id="saveCard"
-            className="rounded border-gray-300"
-          />
-          <label htmlFor="saveCard" className="text-sm text-muted-foreground">
-            Save card for future payments
-          </label>
-        </div>
-      )}
-
-      {/* Error Display */}
-      {error && (
+      {errorMessage && (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{errorMessage}</AlertDescription>
         </Alert>
       )}
 
-      {/* Submit Button */}
       <Button
         type="submit"
-        disabled={!stripe || processing || !cardComplete || !cardholderName.trim()}
-        className="w-full bg-primary hover:bg-primary/90 text-white font-semibold py-6 text-lg"
+        disabled={!stripe || processing}
+        className="w-full"
+        size="lg"
       >
         {processing ? (
           <>
-            <Loader2 className="w-5 h-5 animate-spin mr-2" />
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             Processing...
           </>
         ) : (
           <>
-            <CreditCard className="w-5 h-5 mr-2" />
-            {buttonText}
+            <CreditCard className="mr-2 h-4 w-4" />
+            Pay {amount} {currency.toUpperCase()}
           </>
         )}
       </Button>
-
-      {/* Trust Badges */}
-      <div className="flex items-center justify-center gap-4 pt-2">
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Lock className="w-3 h-3" />
-          <span>256-bit SSL</span>
-        </div>
-        <div className="w-px h-4 bg-border" />
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-          <CheckCircle className="w-3 h-3" />
-          <span>PCI Compliant</span>
-        </div>
-      </div>
     </form>
   );
 }
 
-// Wrapper component with Elements provider
-export function StripePaymentForm(props: PaymentFormProps) {
-  if (!stripePromise) {
+export function StripePaymentForm(props: StripePaymentFormProps) {
+  const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!INTEGRATION_CONFIG.stripe.enabled) {
+      setError('Stripe is not configured');
+      setLoading(false);
+      return;
+    }
+
+    // Call backend to create payment intent
+    fetch(`${INTEGRATION_CONFIG.supabase.url}/functions/v1/payment-create-intent`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${INTEGRATION_CONFIG.supabase.anonKey}`,
+      },
+      body: JSON.stringify({
+        amount: props.amount,
+        currency: props.currency || 'aed',
+        tripId: props.tripId,
+        metadata: {
+          tripId: props.tripId || 'unknown',
+        },
+      }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.error) {
+          throw new Error(data.error);
+        }
+        setClientSecret(data.clientSecret);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error('Error creating payment intent:', err);
+        setError(err.message || 'Failed to initialize payment');
+        setLoading(false);
+        toast.error('Failed to initialize payment');
+      });
+  }, [props.amount, props.currency, props.tripId]);
+
+  if (!INTEGRATION_CONFIG.stripe.enabled || !stripePromise) {
     return (
-      <Alert variant="destructive">
-        <AlertDescription>
-          Stripe is not configured. Please contact support.
-        </AlertDescription>
-      </Alert>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <AlertCircle className="w-5 h-5 text-yellow-500" />
+            Payment Not Available
+          </CardTitle>
+          <CardDescription>
+            Stripe payment processing is not configured. Please contact support.
+          </CardDescription>
+        </CardHeader>
+      </Card>
     );
   }
 
-  const elementsOptions: StripeElementsOptions = {
+  if (loading) {
+    return (
+      <Card>
+        <CardContent className="pt-6">
+          <div className="text-center py-8">
+            <Loader2 className="w-12 h-12 animate-spin text-primary mx-auto mb-4" />
+            <p className="text-muted-foreground">Preparing secure payment...</p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (error || !clientSecret) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-destructive">
+            <AlertCircle className="w-5 h-5" />
+            Payment Error
+          </CardTitle>
+          <CardDescription>{error || 'Failed to load payment form'}</CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+
+  const options: StripeElementsOptions = {
+    clientSecret,
     appearance: {
       theme: 'stripe',
       variables: {
-        colorPrimary: '#008080',
-        colorBackground: '#ffffff',
-        colorText: '#1f2937',
-        colorDanger: '#dc2626',
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-        borderRadius: '8px',
+        colorPrimary: '#4F46E5',
       },
     },
   };
 
   return (
-    <Elements stripe={stripePromise} options={elementsOptions}>
-      <PaymentForm {...props} />
-    </Elements>
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <CreditCard className="w-5 h-5" />
+          Secure Payment
+        </CardTitle>
+        <CardDescription>
+          Complete your payment of {props.amount} {(props.currency || 'aed').toUpperCase()}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Elements stripe={stripePromise} options={options}>
+          <PaymentForm {...props} />
+        </Elements>
+      </CardContent>
+    </Card>
   );
 }

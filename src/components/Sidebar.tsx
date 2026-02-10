@@ -21,8 +21,7 @@ import {
   Gift,
   CircleX,
   Wallet,
-  LogOut,
-  Brain
+  LogOut
 } from 'lucide-react';
 import { Logo } from './Logo';
 import { Separator } from './ui/separator';
@@ -118,7 +117,7 @@ export function Sidebar({ currentPage, onNavigate, isOpen, onClose }: SidebarPro
         <div className="h-full flex flex-col">
           {/* Logo */}
           <div className="p-6 border-b border-gray-200/50 dark:border-gray-800/50 flex items-center justify-between backdrop-blur-xl">
-            <Logo size="sm" />
+            <Logo size="sm" rolling={true} />
             <button 
               onClick={onClose}
               className="lg:hidden p-2 hover:bg-gray-100/80 dark:hover:bg-gray-800/80 rounded-lg transition-all active:scale-95"

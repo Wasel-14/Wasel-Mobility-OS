@@ -7,55 +7,95 @@
 
 // ============ CONFIGURATION ============
 
+// Safe environment variable access with multiple fallback strategies
+const getEnv = (key: string): string => {
+  // Strategy 1: Try import.meta.env
+  try {
+    if (import.meta?.env?.[key]) {
+      return import.meta.env[key];
+    }
+  } catch (e) {
+    // Silent fail
+  }
+
+  // Strategy 2: Try window env (if set)
+  try {
+    if (typeof window !== 'undefined' && (window as any).__env?.[key]) {
+      return (window as any).__env[key];
+    }
+  } catch (e) {
+    // Silent fail
+  }
+
+  // Strategy 3: Return empty string
+  return '';
+};
+
 export const INTEGRATION_CONFIG = {
-  // Google Maps
+  // Google Maps - Updated to use VITE_ prefix
   googleMaps: {
-    apiKey: process.env.REACT_APP_GOOGLE_MAPS_API_KEY || '',
-    enabled: !!process.env.REACT_APP_GOOGLE_MAPS_API_KEY,
+    apiKey: getEnv('VITE_GOOGLE_MAPS_API_KEY'),
+    enabled: !!getEnv('VITE_GOOGLE_MAPS_API_KEY'),
   },
   
-  // Stripe Payments
+  // Stripe Payments - Updated to use VITE_ prefix
   stripe: {
-    publishableKey: process.env.REACT_APP_STRIPE_PUBLISHABLE_KEY || '',
-    enabled: !!process.env.REACT_APP_STRIPE_PUBLISHABLE_KEY,
+    publishableKey: getEnv('VITE_STRIPE_PUBLISHABLE_KEY'),
+    enabled: !!getEnv('VITE_STRIPE_PUBLISHABLE_KEY'),
   },
   
   // Twilio (SMS/Voice)
   twilio: {
-    accountSid: process.env.REACT_APP_TWILIO_ACCOUNT_SID || '',
-    enabled: !!process.env.REACT_APP_TWILIO_ACCOUNT_SID,
+    accountSid: getEnv('VITE_TWILIO_ACCOUNT_SID'),
+    enabled: !!getEnv('VITE_TWILIO_ACCOUNT_SID'),
   },
   
   // SendGrid (Email)
   sendgrid: {
-    apiKey: process.env.REACT_APP_SENDGRID_API_KEY || '',
-    enabled: !!process.env.REACT_APP_SENDGRID_API_KEY,
+    apiKey: getEnv('VITE_SENDGRID_API_KEY'),
+    enabled: !!getEnv('VITE_SENDGRID_API_KEY'),
   },
   
   // Firebase (Push Notifications)
   firebase: {
-    apiKey: process.env.REACT_APP_FIREBASE_API_KEY || '',
-    projectId: process.env.REACT_APP_FIREBASE_PROJECT_ID || '',
-    enabled: !!process.env.REACT_APP_FIREBASE_API_KEY,
+    apiKey: getEnv('VITE_FIREBASE_API_KEY'),
+    projectId: getEnv('VITE_FIREBASE_PROJECT_ID'),
+    messagingSenderId: getEnv('VITE_FIREBASE_MESSAGING_SENDER_ID'),
+    appId: getEnv('VITE_FIREBASE_APP_ID'),
+    vapidKey: getEnv('VITE_FIREBASE_VAPID_KEY'),
+    enabled: !!getEnv('VITE_FIREBASE_API_KEY') && !!getEnv('VITE_FIREBASE_PROJECT_ID'),
+  },
+  
+  // Google OAuth
+  googleOAuth: {
+    clientId: getEnv('VITE_GOOGLE_CLIENT_ID'),
+    enabled: !!getEnv('VITE_GOOGLE_CLIENT_ID'),
+  },
+  
+  // Supabase
+  supabase: {
+    url: getEnv('VITE_API_BASE_URL'),
+    anonKey: getEnv('VITE_SUPABASE_ANON_KEY'),
+    enabled: !!getEnv('VITE_API_BASE_URL'),
   },
   
   // Identity Verification (Jumio)
   jumio: {
-    apiKey: process.env.REACT_APP_JUMIO_API_KEY || '',
-    apiSecret: process.env.REACT_APP_JUMIO_API_SECRET || '',
-    enabled: !!process.env.REACT_APP_JUMIO_API_KEY,
+    apiKey: getEnv('VITE_JUMIO_API_KEY'),
+    apiSecret: getEnv('VITE_JUMIO_API_SECRET'),
+    enabled: !!getEnv('VITE_JUMIO_API_KEY'),
   },
   
   // Analytics
   mixpanel: {
-    token: process.env.REACT_APP_MIXPANEL_TOKEN || '',
-    enabled: !!process.env.REACT_APP_MIXPANEL_TOKEN,
+    token: getEnv('VITE_MIXPANEL_TOKEN'),
+    enabled: !!getEnv('VITE_MIXPANEL_TOKEN'),
   },
   
   // Error Tracking
   sentry: {
-    dsn: process.env.REACT_APP_SENTRY_DSN || '',
-    enabled: !!process.env.REACT_APP_SENTRY_DSN,
+    dsn: getEnv('VITE_SENTRY_DSN'),
+    enabled: !!getEnv('VITE_SENTRY_DSN'),
   },
 };
 

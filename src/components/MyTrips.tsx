@@ -4,8 +4,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog';
 import { LiveTripMap } from './LiveTripMap';
+import { toast } from 'sonner@2.0.3';
 
 const upcomingTrips = [
   {
@@ -108,8 +109,37 @@ export function MyTrips() {
   };
 
   const handleLocationShare = (location: { lat: number; lng: number }) => {
-    console.log('Location shared:', location);
-    // In production, send to backend/other riders
+    // Generate shareable link with location
+    const shareUrl = `${window.location.origin}/track/location?lat=${location.lat}&lng=${location.lng}`;
+    
+    // Use native share if available
+    if (navigator.share) {
+      navigator.share({
+        title: 'My Live Location',
+        text: `Track my location on Wassel`,
+        url: shareUrl,
+      }).then(() => {
+        toast.success('Location shared successfully');
+      }).catch((error) => {
+        if (error.name !== 'AbortError') {
+          // Fallback to clipboard
+          navigator.clipboard.writeText(shareUrl);
+          toast.success('Location link copied to clipboard');
+        }
+      });
+    } else {
+      // Fallback: copy to clipboard
+      navigator.clipboard.writeText(shareUrl).then(() => {
+        toast.success('Location link copied to clipboard', {
+          description: 'Share this link with your co-travelers'
+        });
+      }).catch(() => {
+        toast.error('Failed to copy link');
+      });
+    }
+    
+    // In production: Also send to backend for real-time tracking
+    // await api.shareLocation(tripId, location);
   };
   return (
     <div className="max-w-7xl mx-auto space-y-8">
@@ -308,6 +338,7 @@ export function MyTrips() {
           <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Live Trip Tracking</DialogTitle>
+              <DialogDescription>Track the live location of your trip.</DialogDescription>
             </DialogHeader>
             <LiveTripMap
               tripId={selectedTripForTracking.id.toString()}

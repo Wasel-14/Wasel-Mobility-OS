@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { MailCheck, LockKeyhole, CircleUserRound, Smartphone, ArrowLeft, AlertOctagon } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Input } from './ui/input';
@@ -6,8 +6,9 @@ import { Label } from './ui/label';
 import { Button } from './ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Alert, AlertDescription } from './ui/alert';
-import wasselLogo from 'figma:asset/1ccf434105a811706fd618a3b652ae052ecf47e1.png';
+import wasselLogo from 'figma:asset/da4c8919d9f7e71040fd3a758750497a3de5b913.png';
 import { Logo } from './Logo';
+import { Wordmark } from './Wordmark';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner@2.0.3';
 
@@ -20,10 +21,11 @@ interface AuthPageProps {
 export function AuthPage({ onSuccess, onBack, initialTab = 'signup' }: AuthPageProps) {
   const { signUp, signIn, signInWithGoogle, signInWithFacebook, resetPassword } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string>('');
+  const [error, setError] = useState<string>('');;
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
   const [resetEmailSent, setResetEmailSent] = useState(false);
+  const [activeTab, setActiveTab] = useState<'login' | 'signup'>(initialTab);
 
   // Signup form state
   const [signupData, setSignupData] = useState({
@@ -48,12 +50,29 @@ export function AuthPage({ onSuccess, onBack, initialTab = 'signup' }: AuthPageP
     // Validate passwords match
     if (signupData.password !== signupData.confirmPassword) {
       setError('Passwords do not match');
+      toast.error('Passwords do not match');
       return;
     }
 
     // Validate password length
     if (signupData.password.length < 6) {
       setError('Password must be at least 6 characters');
+      toast.error('Password must be at least 6 characters');
+      return;
+    }
+
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(signupData.email)) {
+      setError('Please enter a valid email address');
+      toast.error('Please enter a valid email address');
+      return;
+    }
+
+    // Validate names
+    if (!signupData.firstName.trim() || !signupData.lastName.trim()) {
+      setError('Please enter your first and last name');
+      toast.error('Please enter your first and last name');
       return;
     }
 
@@ -61,18 +80,99 @@ export function AuthPage({ onSuccess, onBack, initialTab = 'signup' }: AuthPageP
 
     try {
       const fullName = `${signupData.firstName} ${signupData.lastName}`;
+      console.log('Attempting signup for:', signupData.email);
+      
       const { error: signupError } = await signUp(signupData.email, signupData.password, fullName);
 
       if (signupError) {
-        setError(signupError.message || 'Failed to create account');
-        toast.error('Failed to create account');
+        console.error('Signup error:', signupError);
+        const errorMessage = signupError.message || 'Failed to create account';
+        
+        // Check if user already exists
+        if (errorMessage.includes('already registered') || 
+            errorMessage.includes('already been registered') ||
+            errorMessage.includes('User already registered')) {
+          
+          // Switch to login tab and pre-fill email
+          setLoginData({
+            email: signupData.email,
+            password: ''
+          });
+          
+          // Clear signup form
+          setSignupData({
+            firstName: '',
+            lastName: '',
+            email: '',
+            phone: '',
+            password: '',
+            confirmPassword: '',
+          });
+          
+          // Switch to login tab
+          setActiveTab('login');
+          
+          // Show friendly message
+          toast.info('Account Already Exists', {
+            description: 'Please login with your existing account. Email has been pre-filled for you.',
+            duration: 5000
+          });
+          
+          setError('');
+        } else {
+          setError(errorMessage);
+          toast.error(errorMessage, {
+            description: 'Please try again or contact support if the issue persists'
+          });
+        }
       } else {
-        toast.success('Account created successfully!');
+        console.log('Signup successful');
+        toast.success('Account created successfully!', {
+          description: 'Welcome to Wassel!'
+        });
         onSuccess();
       }
-    } catch (err) {
-      setError('An unexpected error occurred');
-      toast.error('An unexpected error occurred');
+    } catch (err: any) {
+      console.error('Unexpected signup error:', err);
+      const errorMessage = err?.message || 'An unexpected error occurred during signup';
+      
+      // Check if user already exists in catch block too
+      if (errorMessage.includes('already registered') || 
+          errorMessage.includes('already been registered') ||
+          errorMessage.includes('User already registered')) {
+        
+        // Switch to login tab and pre-fill email
+        setLoginData({
+          email: signupData.email,
+          password: ''
+        });
+        
+        // Clear signup form
+        setSignupData({
+          firstName: '',
+          lastName: '',
+          email: '',
+          phone: '',
+          password: '',
+          confirmPassword: '',
+        });
+        
+        // Switch to login tab
+        setActiveTab('login');
+        
+        // Show friendly message
+        toast.info('Account Already Exists', {
+          description: 'Please login with your existing account. Email has been pre-filled for you.',
+          duration: 5000
+        });
+        
+        setError('');
+      } else {
+        setError(errorMessage);
+        toast.error('Signup failed', {
+          description: errorMessage
+        });
+      }
     } finally {
       setIsLoading(false);
     }
@@ -104,17 +204,36 @@ export function AuthPage({ onSuccess, onBack, initialTab = 'signup' }: AuthPageP
   const handleGoogleLogin = async () => {
     setError('');
     setIsLoading(true);
+    
     try {
+      console.log('User clicked Google login');
       const { error } = await signInWithGoogle();
+      
       if (error) {
-        setError(error.message || 'Failed to sign in with Google');
-        toast.error('Failed to sign in with Google');
+        console.error('Google login error:', error);
+        const errorMessage = error.message || 'Failed to sign in with Google';
+        
+        setError(errorMessage);
+        toast.error('Google Login Failed', {
+          description: errorMessage,
+          duration: 6000
+        });
         setIsLoading(false);
+      } else {
+        // OAuth redirect will happen, user will be redirected to Google
+        toast.info('Redirecting to Google...', {
+          description: 'Please complete the sign-in process',
+          duration: 3000
+        });
+        // Don't set loading to false - redirect is happening
       }
-      // Note: OAuth redirect happens here, so we don't need to manually call onSuccess
-      // unless it opens in a popup (which it doesn't by default in Supabase auth)
-    } catch (err) {
-      setError('An unexpected error occurred');
+    } catch (err: any) {
+      console.error('Google login exception:', err);
+      const errorMessage = err?.message || 'An unexpected error occurred with Google login';
+      setError(errorMessage);
+      toast.error('Google Login Failed', {
+        description: errorMessage
+      });
       setIsLoading(false);
     }
   };
@@ -122,15 +241,36 @@ export function AuthPage({ onSuccess, onBack, initialTab = 'signup' }: AuthPageP
   const handleFacebookLogin = async () => {
     setError('');
     setIsLoading(true);
+    
     try {
+      console.log('User clicked Facebook login');
       const { error } = await signInWithFacebook();
+      
       if (error) {
-        setError(error.message || 'Failed to sign in with Facebook');
-        toast.error('Failed to sign in with Facebook');
+        console.error('Facebook login error:', error);
+        const errorMessage = error.message || 'Failed to sign in with Facebook';
+        
+        setError(errorMessage);
+        toast.error('Facebook Login Failed', {
+          description: errorMessage,
+          duration: 6000
+        });
         setIsLoading(false);
+      } else {
+        // OAuth redirect will happen, user will be redirected to Facebook
+        toast.info('Redirecting to Facebook...', {
+          description: 'Please complete the sign-in process',
+          duration: 3000
+        });
+        // Don't set loading to false - redirect is happening
       }
-    } catch (err) {
-      setError('An unexpected error occurred');
+    } catch (err: any) {
+      console.error('Facebook login exception:', err);
+      const errorMessage = err?.message || 'An unexpected error occurred with Facebook login';
+      setError(errorMessage);
+      toast.error('Facebook Login Failed', {
+        description: errorMessage
+      });
       setIsLoading(false);
     }
   };
@@ -170,14 +310,14 @@ export function AuthPage({ onSuccess, onBack, initialTab = 'signup' }: AuthPageP
 
         <Card className="shadow-xl">
           <CardHeader className="text-center">
-            <div className="flex justify-center mb-4">
-              <Logo size="xl" showText={false} />
+            <CardTitle className="text-3xl mb-2">Welcome to Wassel</CardTitle>
+            <div className="flex items-center justify-center gap-3 mb-2">
+              <Logo size="md" showText={false} rolling={true} />
+              <CardDescription className="text-base">واصل - Share Your Journey</CardDescription>
             </div>
-            <CardTitle className="text-3xl">Welcome to Wassel</CardTitle>
-            <CardDescription>واصل - Share Your Journey</CardDescription>
           </CardHeader>
           <CardContent>
-            <Tabs defaultValue={initialTab} className="w-full">
+            <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'login' | 'signup')} className="w-full">
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="signup">Sign Up</TabsTrigger>
                 <TabsTrigger value="login">Log In</TabsTrigger>

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Gift, Users, Copy, Share2, TrendingUp, DollarSign, Check } from 'lucide-react';
+import { Gift, Users, Copy, Share2, TrendingUp, DollarSign, Check, Trophy, Zap, Star } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -8,8 +8,18 @@ import { Progress } from './ui/progress';
 import { toast } from 'sonner@2.0.3';
 import { useAuth } from '../contexts/AuthContext';
 import { projectId, publicAnonKey } from '../utils/supabase/info';
+import { isFeatureEnabled, getFeatureValue } from '../utils/featureFlags';
 
 const API_BASE = `https://${projectId}.supabase.co/functions/v1/make-server-0b1f4071`;
+
+// Referral milestones with rewards
+const MILESTONES = [
+  { referrals: 3, bonus: 15, icon: '🎯', label: 'Starter' },
+  { referrals: 5, bonus: 30, icon: '🔥', label: 'Rising Star' },
+  { referrals: 10, bonus: 75, icon: '⭐', label: 'Super Star' },
+  { referrals: 20, bonus: 200, icon: '💎', label: 'Diamond' },
+  { referrals: 50, bonus: 600, icon: '👑', label: 'Legend' },
+];
 
 export function ReferralProgram() {
   const { user, session } = useAuth();
@@ -18,12 +28,19 @@ export function ReferralProgram() {
   const [referralEarnings, setReferralEarnings] = useState(0);
   const [loading, setLoading] = useState(true);
   const [codeToApply, setCodeToApply] = useState('');
+  const [leaderboard, setLeaderboard] = useState<any[]>([]);
+  const [userRank, setUserRank] = useState<number | null>(null);
+
+  // Check if referral system is enabled
+  const referralEnabled = isFeatureEnabled('ENABLE_REFERRALS');
+  const referralValues = getFeatureValue<{ referrer_credit: number; referee_credit: number }>('ENABLE_REFERRALS');
 
   useEffect(() => {
-    if (user?.id) {
+    if (user?.id && referralEnabled) {
       fetchReferralData();
+      fetchLeaderboard();
     }
-  }, [user?.id]);
+  }, [user?.id, referralEnabled]);
 
   const fetchReferralData = async () => {
     try {
@@ -46,261 +63,303 @@ export function ReferralProgram() {
     }
   };
 
+  const fetchLeaderboard = async () => {
+    try {
+      const response = await fetch(`${API_BASE}/referral/leaderboard`, {
+        headers: {
+          'Authorization': `Bearer ${session?.access_token || publicAnonKey}`,
+        },
+      });
+
+      const data = await response.json();
+      if (response.ok) {
+        setLeaderboard(data.leaderboard || []);
+        setUserRank(data.user_rank);
+      }
+    } catch (error) {
+      console.error('Error fetching leaderboard:', error);
+    }
+  };
+
   const copyReferralCode = () => {
     navigator.clipboard.writeText(referralCode);
     toast.success('Referral code copied to clipboard!');
   };
 
   const shareReferral = async () => {
-    const shareData = {
-      title: 'Join Wassel - واصل',
-      text: `Join me on Wassel and get AED 10 free! Use my referral code: ${referralCode}`,
-      url: `https://wassel.app?ref=${referralCode}`,
-    };
-
-    try {
-      if (navigator.share) {
-        await navigator.share(shareData);
-        toast.success('Shared successfully!');
-      } else {
-        copyReferralCode();
+    const referralUrl = `${window.location.origin}?ref=${referralCode}`;
+    const shareText = `Join me on Wassel! Get your first ride FREE (up to ${referralValues?.referee_credit || 5} JOD) with my code: ${referralCode}`;
+    
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Join Wassel',
+          text: shareText,
+          url: referralUrl,
+        });
+      } catch (error) {
+        // User cancelled share
       }
-    } catch (error) {
-      console.error('Error sharing:', error);
+    } else {
+      navigator.clipboard.writeText(referralUrl);
+      toast.success('Referral link copied to clipboard!');
     }
   };
 
-  const applyReferralCode = async () => {
-    if (!codeToApply.trim()) {
-      toast.error('Please enter a referral code');
-      return;
-    }
+  // Calculate next milestone
+  const nextMilestone = MILESTONES.find(m => m.referrals > referralCount) || MILESTONES[MILESTONES.length - 1];
+  const currentMilestone = MILESTONES.filter(m => m.referrals <= referralCount).pop();
+  const progressToNext = nextMilestone ? (referralCount / nextMilestone.referrals) * 100 : 100;
 
-    try {
-      const response = await fetch(`${API_BASE}/referral/apply`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.access_token || publicAnonKey}`,
-        },
-        body: JSON.stringify({ referral_code: codeToApply.toUpperCase() }),
-      });
-
-      const data = await response.json();
-      if (response.ok) {
-        toast.success(data.message);
-        setCodeToApply('');
-      } else {
-        toast.error(data.error);
-      }
-    } catch (error) {
-      toast.error('Failed to apply referral code');
-    }
-  };
-
-  const milestones = [
-    { count: 1, reward: 20, icon: '🎉' },
-    { count: 5, reward: 100, icon: '🌟' },
-    { count: 10, reward: 250, icon: '💎' },
-    { count: 25, reward: 750, icon: '👑' },
-    { count: 50, reward: 2000, icon: '🏆' },
-  ];
-
-  const nextMilestone = milestones.find(m => m.count > referralCount) || milestones[milestones.length - 1];
-  const progress = (referralCount / nextMilestone.count) * 100;
-
-  if (loading) {
-    return <div className="flex justify-center p-8">Loading...</div>;
+  if (!referralEnabled) {
+    return (
+      <div className="container max-w-4xl mx-auto py-8 px-4">
+        <Card>
+          <CardContent className="py-12 text-center">
+            <Gift className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
+            <h3 className="text-xl font-semibold mb-2">Referral Program Coming Soon!</h3>
+            <p className="text-muted-foreground">
+              Our referral program will launch in Week 2. Stay tuned!
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="text-center space-y-2">
-        <h1 className="text-3xl">Referral Program</h1>
-        <p className="text-muted-foreground">
-          Invite friends and earn rewards together! برنامج الإحالة
+    <div className="container max-w-6xl mx-auto py-8 px-4">
+      <div className="mb-8">
+        <h1 className="text-4xl font-bold mb-2 bg-gradient-to-r from-teal-600 to-blue-600 bg-clip-text text-transparent">
+          Refer Friends, Earn Rewards
+        </h1>
+        <p className="text-lg text-muted-foreground">
+          Share Wassel with friends and both get rewarded. The more you share, the more you earn!
         </p>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Total Referrals</p>
-                <p className="text-3xl">{referralCount}</p>
-              </div>
-              <Users className="w-10 h-10 text-primary" />
+      {/* Stats Overview */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <Card className="bg-gradient-to-br from-teal-500 to-blue-500 text-white border-0">
+          <CardContent className="py-6">
+            <div className="flex items-center justify-between mb-2">
+              <Users className="w-8 h-8 opacity-80" />
+              <Badge variant="secondary" className="bg-white/20">
+                {userRank ? `#${userRank}` : 'Unranked'}
+              </Badge>
             </div>
+            <div className="text-3xl font-bold mb-1">{referralCount}</div>
+            <div className="text-sm opacity-90">Friends Referred</div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Total Earnings</p>
-                <p className="text-3xl">AED {referralEarnings}</p>
-              </div>
-              <DollarSign className="w-10 h-10 text-secondary" />
+        <Card className="bg-gradient-to-br from-green-500 to-emerald-500 text-white border-0">
+          <CardContent className="py-6">
+            <div className="flex items-center justify-between mb-2">
+              <DollarSign className="w-8 h-8 opacity-80" />
+              <Zap className="w-5 h-5 opacity-80" />
             </div>
+            <div className="text-3xl font-bold mb-1">{referralEarnings.toFixed(2)} JOD</div>
+            <div className="text-sm opacity-90">Total Earnings</div>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Per Referral</p>
-                <p className="text-3xl">AED 20</p>
-              </div>
-              <Gift className="w-10 h-10 text-accent" />
+        <Card className="bg-gradient-to-br from-purple-500 to-pink-500 text-white border-0">
+          <CardContent className="py-6">
+            <div className="flex items-center justify-between mb-2">
+              <Trophy className="w-8 h-8 opacity-80" />
+              <span className="text-2xl">{currentMilestone?.icon || '🎯'}</span>
             </div>
+            <div className="text-3xl font-bold mb-1">{currentMilestone?.label || 'Getting Started'}</div>
+            <div className="text-sm opacity-90">Current Level</div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Your Referral Code */}
-      <Card>
+      {/* Share Your Code */}
+      <Card className="mb-8">
         <CardHeader>
-          <CardTitle>Your Referral Code</CardTitle>
-          <CardDescription>Share this code with friends to earn rewards</CardDescription>
+          <CardTitle className="flex items-center gap-2">
+            <Share2 className="w-5 h-5" />
+            Share Your Code
+          </CardTitle>
+          <CardDescription>
+            Both you and your friend get {referralValues?.referrer_credit || 3} JOD when they complete their first ride!
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex gap-2">
-            <Input
-              value={referralCode}
-              readOnly
-              className="text-2xl text-center tracking-widest bg-muted"
-            />
+            <div className="flex-1 relative">
+              <Input
+                value={referralCode}
+                readOnly
+                className="pr-20 text-lg font-mono bg-muted"
+              />
+              <Button
+                size="sm"
+                variant="ghost"
+                className="absolute right-1 top-1"
+                onClick={copyReferralCode}
+              >
+                <Copy className="w-4 h-4 mr-1" />
+                Copy
+              </Button>
+            </div>
           </div>
-          <div className="flex gap-2">
-            <Button 
-              onClick={copyReferralCode} 
-              className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground"
-            >
-              <Copy className="w-4 h-4 mr-2" />
-              Copy Code
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Button onClick={shareReferral} size="lg" className="w-full">
+              <Share2 className="w-5 h-5 mr-2" />
+              Share via WhatsApp/SMS
             </Button>
-            <Button 
-              onClick={shareReferral} 
-              variant="outline"
-              className="flex-1"
-            >
-              <Share2 className="w-4 h-4 mr-2" />
-              Share
+            
+            <Button onClick={copyReferralCode} variant="outline" size="lg" className="w-full">
+              <Copy className="w-5 h-5 mr-2" />
+              Copy Link
             </Button>
           </div>
 
-          <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
-            <h4 className="font-medium mb-2">How it works:</h4>
-            <ul className="space-y-1 text-sm text-muted-foreground">
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 mt-0.5 text-primary" />
-                <span>Your friend signs up with your referral code</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 mt-0.5 text-primary" />
-                <span>They get AED 10 added to their wallet instantly</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 mt-0.5 text-primary" />
-                <span>You get AED 20 added to your wallet</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 mt-0.5 text-primary" />
-                <span>No limit on how many friends you can refer!</span>
-              </li>
-            </ul>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Apply Referral Code */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Have a Referral Code?</CardTitle>
-          <CardDescription>Enter your friend's code to get AED 10 bonus</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex gap-2">
-            <Input
-              value={codeToApply}
-              onChange={(e) => setCodeToApply(e.target.value.toUpperCase())}
-              placeholder="Enter referral code"
-              className="text-center tracking-wider"
-            />
-            <Button 
-              onClick={applyReferralCode}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground"
-            >
-              Apply Code
-            </Button>
+          <div className="bg-gradient-to-r from-teal-50 to-blue-50 dark:from-gray-800 dark:to-gray-700 p-4 rounded-lg border">
+            <p className="text-sm font-medium mb-2">💰 How it works:</p>
+            <ol className="text-sm space-y-1 text-muted-foreground list-decimal list-inside">
+              <li>Share your code with friends</li>
+              <li>They sign up and use your code</li>
+              <li>They get {referralValues?.referee_credit || 5} JOD free on first ride</li>
+              <li>You get {referralValues?.referrer_credit || 3} JOD after their first ride</li>
+              <li>Keep sharing, keep earning!</li>
+            </ol>
           </div>
         </CardContent>
       </Card>
 
       {/* Milestones */}
-      <Card>
+      <Card className="mb-8">
         <CardHeader>
-          <CardTitle>Referral Milestones</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <Star className="w-5 h-5" />
+            Referral Milestones
+          </CardTitle>
           <CardDescription>
-            Reach milestones to unlock bonus rewards
+            Unlock bonus rewards as you refer more friends
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-6">
-          {/* Progress to Next Milestone */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-sm">
-              <span>{referralCount} referrals</span>
-              <span className="text-muted-foreground">Next: {nextMilestone.count} referrals</span>
+        <CardContent>
+          <div className="mb-6">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium">
+                Progress to {nextMilestone.label}
+              </span>
+              <span className="text-sm text-muted-foreground">
+                {referralCount} / {nextMilestone.referrals} referrals
+              </span>
             </div>
-            <Progress value={progress} className="h-2" />
-            <p className="text-sm text-muted-foreground text-center">
-              {nextMilestone.count - referralCount} more to unlock AED {nextMilestone.reward} bonus!
-            </p>
+            <Progress value={progressToNext} className="h-3" />
           </div>
 
-          {/* Milestone List */}
           <div className="space-y-3">
-            {milestones.map((milestone) => {
-              const achieved = referralCount >= milestone.count;
+            {MILESTONES.map((milestone, index) => {
+              const isUnlocked = referralCount >= milestone.referrals;
+              const isCurrent = currentMilestone?.referrals === milestone.referrals;
+              
               return (
                 <div
-                  key={milestone.count}
-                  className={`flex items-center justify-between p-4 rounded-lg border ${
-                    achieved ? 'bg-primary/5 border-primary/30' : 'bg-muted/30'
+                  key={index}
+                  className={`flex items-center justify-between p-4 rounded-lg border-2 transition-all ${
+                    isUnlocked
+                      ? 'bg-gradient-to-r from-teal-50 to-blue-50 dark:from-teal-900/20 dark:to-blue-900/20 border-teal-500'
+                      : isCurrent
+                      ? 'bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-900/20 dark:to-amber-900/20 border-orange-500 border-dashed'
+                      : 'bg-muted/50 border-transparent'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="text-3xl">{milestone.icon}</div>
+                  <div className="flex items-center gap-4">
+                    <div className={`text-3xl ${!isUnlocked && !isCurrent && 'grayscale opacity-40'}`}>
+                      {milestone.icon}
+                    </div>
                     <div>
-                      <p className="font-medium">
-                        {milestone.count} Referrals
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        Unlock AED {milestone.reward} bonus
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold">{milestone.label}</span>
+                        {isUnlocked && <Check className="w-4 h-4 text-green-600" />}
+                        {isCurrent && <Zap className="w-4 h-4 text-orange-600 animate-pulse" />}
+                      </div>
+                      <span className="text-sm text-muted-foreground">
+                        {milestone.referrals} referrals
+                      </span>
                     </div>
                   </div>
-                  {achieved ? (
-                    <Badge variant="default" className="bg-primary">
-                      <Check className="w-3 h-3 mr-1" />
-                      Achieved
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline">
-                      {milestone.count - referralCount} more
-                    </Badge>
-                  )}
+                  <div className="text-right">
+                    <div className="text-2xl font-bold text-green-600">
+                      +{milestone.bonus} JOD
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {isUnlocked ? 'Unlocked!' : 'Bonus'}
+                    </div>
+                  </div>
                 </div>
               );
             })}
           </div>
         </CardContent>
       </Card>
+
+      {/* Leaderboard */}
+      {leaderboard.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Trophy className="w-5 h-5" />
+              Top Referrers This Week
+            </CardTitle>
+            <CardDescription>
+              Compete with other users and climb the leaderboard!
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {leaderboard.slice(0, 10).map((entry, index) => (
+                <div
+                  key={index}
+                  className={`flex items-center justify-between p-3 rounded-lg ${
+                    entry.user_id === user?.id
+                      ? 'bg-gradient-to-r from-teal-100 to-blue-100 dark:from-teal-900/30 dark:to-blue-900/30 border-2 border-teal-500'
+                      : 'bg-muted/50'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold ${
+                      index === 0 ? 'bg-yellow-500 text-white' :
+                      index === 1 ? 'bg-gray-400 text-white' :
+                      index === 2 ? 'bg-orange-600 text-white' :
+                      'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
+                    }`}>
+                      {index + 1}
+                    </div>
+                    <div>
+                      <div className="font-semibold">
+                        {entry.user_id === user?.id ? 'You' : entry.name || 'User'}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {entry.referral_count} referrals
+                      </div>
+                    </div>
+                  </div>
+                  <Badge variant="outline" className="font-mono">
+                    {entry.earnings.toFixed(2)} JOD
+                  </Badge>
+                </div>
+              ))}
+            </div>
+
+            {userRank && userRank > 10 && (
+              <div className="mt-4 pt-4 border-t">
+                <div className="text-sm text-muted-foreground text-center">
+                  Your rank: <strong>#{userRank}</strong> · Keep referring to climb higher!
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

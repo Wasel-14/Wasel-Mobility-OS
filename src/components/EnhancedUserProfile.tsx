@@ -231,13 +231,23 @@ export function EnhancedUserProfile({ userId, isOwnProfile, onNavigate }: Enhanc
           <div className="flex flex-col md:flex-row items-center md:items-end gap-6">
             {/* Avatar */}
             <div className="relative group">
-              <div className="w-32 h-32 md:w-40 md:h-40 rounded-3xl overflow-hidden border-4 border-white dark:border-gray-900 shadow-2xl bg-white">
-                <img src={profileImage} alt={formData.name} className="w-full h-full object-cover" />
+              {/* Perfect circular profile image - no borders, pure circle */}
+              <div className="w-32 h-32 md:w-40 md:h-40 aspect-square rounded-full overflow-hidden shadow-2xl bg-white dark:bg-gray-900 flex items-center justify-center">
+                <img 
+                  src={profileImage} 
+                  alt={formData.name} 
+                  className="w-full h-full object-cover"
+                  style={{
+                    clipPath: 'circle(50% at 50% 50%)',
+                    WebkitMaskImage: '-webkit-radial-gradient(circle, white 100%, transparent 100%)',
+                    maskImage: 'radial-gradient(circle, white 100%, transparent 100%)',
+                  }}
+                />
               </div>
               {isOwn && (
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="absolute inset-0 bg-black/60 rounded-3xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                  className="absolute inset-0 bg-black/60 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                 >
                   <Camera className="w-10 h-10 text-white" />
                 </button>

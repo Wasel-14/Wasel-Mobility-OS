@@ -1,259 +1,303 @@
 /**
- * Wassel Service Worker
- * 
- * Handles offline functionality, caching, and push notifications
+ * Wassel Super App - Service Worker
+ * Handles offline caching, background sync, and PWA functionality
  */
 
-const CACHE_NAME = 'wassel-v1.0.0';
-const urlsToCache = [
+const CACHE_VERSION = 'wassel-v1.0.0';
+const CACHE_NAME = `wassel-cache-${CACHE_VERSION}`;
+
+// Assets to cache immediately
+const PRECACHE_ASSETS = [
   '/',
   '/index.html',
-  '/static/css/main.css',
-  '/static/js/main.js',
   '/manifest.json',
-  '/icon-192x192.png',
-  '/icon-512x512.png',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/offline.html',
 ];
 
-// Install event - cache resources
+// API endpoints to cache
+const API_CACHE_NAME = 'wassel-api-cache';
+const API_CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
+
+// Install event - cache static assets
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => {
-        console.log('Opened cache');
-        return cache.addAll(urlsToCache);
-      })
-      .catch((error) => {
-        console.error('Cache installation failed:', error);
-      })
-  );
+  console.log('[SW] Installing service worker...');
   
-  // Force the waiting service worker to become the active service worker
-  self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => {
+      console.log('[SW] Precaching assets');
+      return cache.addAll(PRECACHE_ASSETS);
+    }).then(() => {
+      // Force activation
+      return self.skipWaiting();
+    })
+  );
 });
 
 // Activate event - clean up old caches
 self.addEventListener('activate', (event) => {
+  console.log('[SW] Activating service worker...');
+  
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
-            console.log('Deleting old cache:', cacheName);
+          if (cacheName !== CACHE_NAME && cacheName !== API_CACHE_NAME) {
+            console.log('[SW] Deleting old cache:', cacheName);
             return caches.delete(cacheName);
           }
         })
       );
+    }).then(() => {
+      // Take control of all pages
+      return self.clients.claim();
     })
   );
-  
-  // Claim all clients immediately
-  return self.clients.claim();
 });
 
-// Fetch event - serve from cache, fallback to network
+// Fetch event - serve from cache, fall back to network
 self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+
   // Skip cross-origin requests
-  if (!event.request.url.startsWith(self.location.origin)) {
+  if (url.origin !== self.location.origin && !url.origin.includes('supabase')) {
     return;
   }
 
+  // Handle API requests
+  if (url.pathname.includes('/functions/v1/') || url.pathname.includes('/rest/v1/')) {
+    event.respondWith(handleAPIRequest(request));
+    return;
+  }
+
+  // Handle static assets
   event.respondWith(
-    caches.match(event.request)
-      .then((response) => {
-        // Cache hit - return response
-        if (response) {
+    caches.match(request).then((cachedResponse) => {
+      if (cachedResponse) {
+        return cachedResponse;
+      }
+
+      return fetch(request).then((response) => {
+        // Don't cache if not successful
+        if (!response || response.status !== 200 || response.type === 'error') {
           return response;
         }
 
-        return fetch(event.request).then((response) => {
-          // Check if we received a valid response
-          if (!response || response.status !== 200 || response.type !== 'basic') {
-            return response;
-          }
+        // Clone response for caching
+        const responseToCache = response.clone();
 
-          // Clone the response
-          const responseToCache = response.clone();
-
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
-
-          return response;
+        caches.open(CACHE_NAME).then((cache) => {
+          cache.put(request, responseToCache);
         });
-      })
-      .catch((error) => {
-        console.error('Fetch failed:', error);
-        
+
+        return response;
+      }).catch(() => {
         // Return offline page for navigation requests
-        if (event.request.mode === 'navigate') {
-          return caches.match('/');
+        if (request.mode === 'navigate') {
+          return caches.match('/offline.html');
         }
-      })
+      });
+    })
   );
 });
 
-// Push notification event
-self.addEventListener('push', (event) => {
-  console.log('Push notification received:', event);
+/**
+ * Handle API requests with cache-first strategy
+ */
+async function handleAPIRequest(request) {
+  const cache = await caches.open(API_CACHE_NAME);
+  const cachedResponse = await cache.match(request);
 
-  if (!event.data) {
-    return;
+  // Return cached response if fresh
+  if (cachedResponse) {
+    const cachedDate = new Date(cachedResponse.headers.get('date'));
+    const age = Date.now() - cachedDate.getTime();
+
+    if (age < API_CACHE_DURATION) {
+      console.log('[SW] Returning cached API response');
+      return cachedResponse;
+    }
   }
 
-  const data = event.data.json();
-  const title = data.title || 'Wassel';
+  try {
+    // Fetch from network
+    const response = await fetch(request);
+    
+    // Cache successful GET requests
+    if (request.method === 'GET' && response.status === 200) {
+      cache.put(request, response.clone());
+    }
+
+    return response;
+  } catch (error) {
+    // Return cached response if available
+    if (cachedResponse) {
+      console.log('[SW] Network failed, returning stale cache');
+      return cachedResponse;
+    }
+
+    // Return offline response
+    return new Response(
+      JSON.stringify({ error: 'Offline', message: 'No internet connection' }),
+      {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    );
+  }
+}
+
+// Background sync for failed requests
+self.addEventListener('sync', (event) => {
+  console.log('[SW] Background sync:', event.tag);
+
+  if (event.tag === 'sync-bookings') {
+    event.waitUntil(syncBookings());
+  } else if (event.tag === 'sync-messages') {
+    event.waitUntil(syncMessages());
+  }
+});
+
+/**
+ * Sync pending bookings
+ */
+async function syncBookings() {
+  console.log('[SW] Syncing bookings...');
+  
+  try {
+    // Get pending bookings from IndexedDB
+    const db = await openDB();
+    const tx = db.transaction('pending-bookings', 'readonly');
+    const store = tx.objectStore('pending-bookings');
+    const bookings = await store.getAll();
+
+    // Send each booking to server
+    for (const booking of bookings) {
+      try {
+        const response = await fetch('/api/bookings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(booking),
+        });
+
+        if (response.ok) {
+          // Remove from pending
+          const deleteTx = db.transaction('pending-bookings', 'readwrite');
+          await deleteTx.objectStore('pending-bookings').delete(booking.id);
+        }
+      } catch (error) {
+        console.error('[SW] Failed to sync booking:', error);
+      }
+    }
+  } catch (error) {
+    console.error('[SW] Sync bookings failed:', error);
+  }
+}
+
+/**
+ * Sync pending messages
+ */
+async function syncMessages() {
+  console.log('[SW] Syncing messages...');
+  // Similar to syncBookings
+}
+
+/**
+ * Open IndexedDB
+ */
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('wassel-db', 1);
+
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result);
+
+    request.onupgradeneeded = (event) => {
+      const db = event.target.result;
+      
+      if (!db.objectStoreNames.contains('pending-bookings')) {
+        db.createObjectStore('pending-bookings', { keyPath: 'id' });
+      }
+      
+      if (!db.objectStoreNames.contains('pending-messages')) {
+        db.createObjectStore('pending-messages', { keyPath: 'id' });
+      }
+    };
+  });
+}
+
+// Push notification handling
+self.addEventListener('push', (event) => {
+  console.log('[SW] Push notification received');
+
+  const data = event.data ? event.data.json() : {};
+
   const options = {
-    body: data.body || 'You have a new notification',
-    icon: '/icon-192x192.png',
-    badge: '/icon-192x192.png',
-    image: data.image,
-    vibrate: [200, 100, 200],
-    tag: data.tag || 'wassel-notification',
-    requireInteraction: data.requireInteraction || false,
-    actions: data.actions || [],
+    body: data.body || 'New notification',
+    icon: data.icon || '/icon-192.png',
+    badge: '/icon-192.png',
+    vibrate: data.vibrate || [200, 100, 200],
     data: data.data || {},
+    actions: data.actions || [
+      { action: 'open', title: 'Open' },
+      { action: 'close', title: 'Close' },
+    ],
+    requireInteraction: data.requireInteraction || false,
   };
 
   event.waitUntil(
-    self.registration.showNotification(title, options)
+    self.registration.showNotification(data.title || 'Wassel', options)
   );
 });
 
-// Notification click event
+// Notification click handling
 self.addEventListener('notificationclick', (event) => {
-  console.log('Notification clicked:', event);
+  console.log('[SW] Notification clicked:', event.action);
 
   event.notification.close();
 
-  // Handle action clicks
-  if (event.action) {
-    console.log('Action clicked:', event.action);
-    
-    // Handle different actions
-    switch (event.action) {
-      case 'view-trip':
-        event.waitUntil(
-          clients.openWindow(`/trip/${event.notification.data.tripId}`)
-        );
-        break;
-      case 'call-driver':
-        // Handle call action
-        break;
-      default:
-        break;
-    }
-  } else {
-    // No action, open the app
-    event.waitUntil(
-      clients.matchAll({ type: 'window', includeUncontrolled: true })
-        .then((clientList) => {
-          // If app is already open, focus it
-          for (let client of clientList) {
-            if (client.url.includes(self.location.origin) && 'focus' in client) {
-              return client.focus();
-            }
-          }
-          
-          // Otherwise, open a new window
-          if (clients.openWindow) {
-            return clients.openWindow('/');
-          }
-        })
-    );
+  if (event.action === 'close') {
+    return;
   }
+
+  // Open app or focus existing window
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      // Focus existing window if available
+      for (const client of clientList) {
+        if (client.url.includes(self.location.origin) && 'focus' in client) {
+          return client.focus();
+        }
+      }
+
+      // Open new window
+      if (clients.openWindow) {
+        const url = event.notification.data?.url || '/';
+        return clients.openWindow(url);
+      }
+    })
+  );
 });
 
-// Background sync event (for offline trip booking)
-self.addEventListener('sync', (event) => {
-  console.log('Background sync:', event.tag);
-
-  if (event.tag === 'sync-trips') {
-    event.waitUntil(syncTrips());
-  }
-});
-
-async function syncTrips() {
-  try {
-    // Get pending trips from IndexedDB
-    const pendingTrips = await getPendingTrips();
-    
-    // Send each trip to server
-    for (const trip of pendingTrips) {
-      await fetch('/api/trips', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(trip),
-      });
-    }
-    
-    // Clear pending trips
-    await clearPendingTrips();
-    
-    console.log('Trips synced successfully');
-  } catch (error) {
-    console.error('Sync failed:', error);
-    throw error; // Will retry sync
-  }
-}
-
-// Helper functions for IndexedDB operations
-async function getPendingTrips() {
-  // TODO: Implement IndexedDB operations
-  return [];
-}
-
-async function clearPendingTrips() {
-  // TODO: Implement IndexedDB operations
-}
-
-// Periodic background sync (if supported)
-self.addEventListener('periodicsync', (event) => {
-  if (event.tag === 'update-trips') {
-    event.waitUntil(updateTrips());
-  }
-});
-
-async function updateTrips() {
-  try {
-    // Fetch latest trip updates
-    const response = await fetch('/api/trips/updates');
-    const updates = await response.json();
-    
-    // Update cache
-    const cache = await caches.open(CACHE_NAME);
-    await cache.put('/api/trips/updates', new Response(JSON.stringify(updates)));
-    
-    // Notify clients of updates
-    const clients = await self.clients.matchAll();
-    clients.forEach(client => {
-      client.postMessage({
-        type: 'TRIPS_UPDATED',
-        data: updates,
-      });
-    });
-  } catch (error) {
-    console.error('Update failed:', error);
-  }
-}
-
-// Message event (for client-to-sw communication)
+// Message handling from clients
 self.addEventListener('message', (event) => {
-  console.log('Message received:', event.data);
+  console.log('[SW] Message received:', event.data);
 
-  if (event.data && event.data.type === 'SKIP_WAITING') {
+  if (event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
-  }
-
-  if (event.data && event.data.type === 'CACHE_URLS') {
+  } else if (event.data.type === 'CLEAR_CACHE') {
     event.waitUntil(
-      caches.open(CACHE_NAME).then((cache) => {
-        return cache.addAll(event.data.urls);
+      caches.keys().then((cacheNames) => {
+        return Promise.all(
+          cacheNames.map((cacheName) => caches.delete(cacheName))
+        );
       })
     );
+  } else if (event.data.type === 'GET_VERSION') {
+    event.ports[0].postMessage({ version: CACHE_VERSION });
   }
 });
 
-console.log('Service Worker loaded successfully');
+console.log('[SW] Service Worker loaded');

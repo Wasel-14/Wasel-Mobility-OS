@@ -1,55 +1,94 @@
 /**
  * Firebase Configuration
- * 
- * Initialize Firebase for push notifications
+ * Push notifications and real-time messaging
  */
 
-import { initializeApp } from 'firebase/app';
-import { getMessaging, getToken, onMessage, Messaging } from 'firebase/messaging';
+import { useState, useEffect } from 'react';
 
-const firebaseConfig = {
-  apiKey: process.env.REACT_APP_FIREBASE_API_KEY,
-  authDomain: process.env.REACT_APP_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.REACT_APP_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.REACT_APP_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.REACT_APP_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.REACT_APP_FIREBASE_APP_ID,
-};
+// Initialize Firebase only when enabled and in browser
+let app: any = null;
+let messaging: any = null;
 
-// Initialize Firebase
-let app;
-let messaging: Messaging | null = null;
+// Lazy load Firebase to avoid import errors
+async function initializeFirebase() {
+  try {
+    const { initializeApp, getApps } = await import('firebase/app');
+    const { getMessaging, getToken, onMessage } = await import('firebase/messaging');
+    const { INTEGRATION_CONFIG } = await import('../services/integrations');
 
-try {
-  app = initializeApp(firebaseConfig);
-  
-  // Only initialize messaging if supported
-  if ('serviceWorker' in navigator && 'PushManager' in window) {
-    messaging = getMessaging(app);
+    if (!INTEGRATION_CONFIG.firebase.enabled) {
+      // Silent return when Firebase not configured - this is expected behavior
+      return { app: null, messaging: null };
+    }
+
+    const firebaseConfig = {
+      apiKey: INTEGRATION_CONFIG.firebase.apiKey,
+      projectId: INTEGRATION_CONFIG.firebase.projectId,
+      messagingSenderId: INTEGRATION_CONFIG.firebase.messagingSenderId,
+      appId: INTEGRATION_CONFIG.firebase.appId,
+    };
+
+    // Initialize Firebase app only if not already initialized
+    if (!getApps().length) {
+      app = initializeApp(firebaseConfig);
+    } else {
+      app = getApps()[0];
+    }
+
+    // Initialize messaging only in browser environment with service worker support
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      try {
+        messaging = getMessaging(app);
+      } catch (error) {
+        console.error('Error initializing Firebase Messaging:', error);
+      }
+    }
+
+    return { app, messaging };
+  } catch (error) {
+    console.error('Error loading Firebase:', error);
+    return { app: null, messaging: null };
   }
-} catch (error) {
-  console.error('Firebase initialization error:', error);
 }
 
 /**
- * Request permission for push notifications
+ * Request notification permission and get FCM token
  */
-export const requestNotificationPermission = async (): Promise<string | null> => {
-  if (!messaging) {
-    console.warn('Messaging not supported');
-    return null;
-  }
-
+export async function requestNotificationPermission(): Promise<string | null> {
   try {
+    const { messaging } = await initializeFirebase();
+    
+    if (!messaging) {
+      console.warn('Firebase Messaging is not configured');
+      return null;
+    }
+
+    const { getToken } = await import('firebase/messaging');
+    const { INTEGRATION_CONFIG } = await import('../services/integrations');
+
+    // Request permission
     const permission = await Notification.requestPermission();
     
     if (permission === 'granted') {
-      const token = await getToken(messaging, {
-        vapidKey: process.env.REACT_APP_FIREBASE_VAPID_KEY,
-      });
+      console.log('Notification permission granted');
       
-      console.log('FCM Token:', token);
-      return token;
+      // Register service worker
+      const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+      console.log('Service Worker registered:', registration);
+
+      // Get FCM token
+      const token = await getToken(messaging, {
+        vapidKey: INTEGRATION_CONFIG.firebase.vapidKey,
+        serviceWorkerRegistration: registration,
+      });
+
+      if (token) {
+        console.log('FCM Token:', token);
+        return token;
+      } else {
+        console.log('No registration token available');
+        return null;
+      }
     } else {
       console.log('Notification permission denied');
       return null;
@@ -58,49 +97,148 @@ export const requestNotificationPermission = async (): Promise<string | null> =>
     console.error('Error getting notification permission:', error);
     return null;
   }
-};
+}
 
 /**
  * Listen for foreground messages
  */
-export const onMessageListener = () =>
-  new Promise((resolve) => {
+export function onForegroundMessage(callback: (payload: any) => void) {
+  initializeFirebase().then(({ messaging }) => {
     if (!messaging) {
+      console.warn('Firebase Messaging is not configured');
       return;
     }
 
-    onMessage(messaging, (payload) => {
-      console.log('Message received:', payload);
-      resolve(payload);
+    import('firebase/messaging').then(({ onMessage }) => {
+      onMessage(messaging, (payload) => {
+        console.log('Foreground message received:', payload);
+        callback(payload);
+      });
     });
   });
 
+  return () => {};
+}
+
 /**
- * Initialize push notifications
+ * Save FCM token to Supabase
  */
-export const initializePushNotifications = async () => {
+export async function saveFCMToken(userId: string, token: string) {
   try {
-    // Register service worker
-    if ('serviceWorker' in navigator) {
-      const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
-      console.log('Service Worker registered:', registration);
-    }
-
-    // Request permission
-    const token = await requestNotificationPermission();
+    const { INTEGRATION_CONFIG } = await import('../services/integrations');
     
-    if (token) {
-      // Store token in database
-      // TODO: Send token to backend to store in user profile
-      console.log('Push notification token obtained:', token);
+    const response = await fetch(`${INTEGRATION_CONFIG.supabase.url}/rest/v1/fcm_tokens`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': INTEGRATION_CONFIG.supabase.anonKey,
+        'Authorization': `Bearer ${INTEGRATION_CONFIG.supabase.anonKey}`,
+      },
+      body: JSON.stringify({
+        user_id: userId,
+        token,
+        platform: 'web',
+        created_at: new Date().toISOString(),
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to save FCM token');
     }
 
-    return token;
+    console.log('FCM token saved successfully');
   } catch (error) {
-    console.error('Push notification initialization error:', error);
-    return null;
+    console.error('Error saving FCM token:', error);
   }
-};
+}
 
-export { messaging };
-export default app;
+/**
+ * Delete FCM token from Supabase (on logout)
+ */
+export async function deleteFCMToken(token: string) {
+  try {
+    const { INTEGRATION_CONFIG } = await import('../services/integrations');
+    
+    const response = await fetch(
+      `${INTEGRATION_CONFIG.supabase.url}/rest/v1/fcm_tokens?token=eq.${token}`,
+      {
+        method: 'DELETE',
+        headers: {
+          'apikey': INTEGRATION_CONFIG.supabase.anonKey,
+          'Authorization': `Bearer ${INTEGRATION_CONFIG.supabase.anonKey}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error('Failed to delete FCM token');
+    }
+
+    console.log('FCM token deleted successfully');
+  } catch (error) {
+    console.error('Error deleting FCM token:', error);
+  }
+}
+
+/**
+ * Hook to manage push notifications
+ */
+export function usePushNotifications() {
+  const [fcmToken, setFcmToken] = useState<string | null>(null);
+  const [permission, setPermission] = useState<NotificationPermission>('default');
+  const [loading, setLoading] = useState(false);
+  const [isSupported, setIsSupported] = useState(false);
+
+  useEffect(() => {
+    // Check current permission status
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      setPermission(Notification.permission);
+    }
+
+    // Check if Firebase is supported
+    initializeFirebase().then(({ messaging }) => {
+      setIsSupported(!!messaging);
+    });
+  }, []);
+
+  const requestPermission = async (userId?: string) => {
+    setLoading(true);
+    try {
+      const token = await requestNotificationPermission();
+      if (token) {
+        setFcmToken(token);
+        setPermission('granted');
+        
+        // Save token if userId provided
+        if (userId) {
+          await saveFCMToken(userId, token);
+        }
+        
+        return token;
+      }
+    } catch (error) {
+      console.error('Error requesting notification permission:', error);
+    } finally {
+      setLoading(false);
+    }
+    return null;
+  };
+
+  const deleteToken = async () => {
+    if (fcmToken) {
+      await deleteFCMToken(fcmToken);
+      setFcmToken(null);
+    }
+  };
+
+  return {
+    fcmToken,
+    permission,
+    loading,
+    requestPermission,
+    deleteToken,
+    isSupported,
+  };
+}
+
+export { messaging, app as firebaseApp };

@@ -321,13 +321,42 @@ export function Messages() {
               </div>
               
               <div className="flex items-center gap-2">
-                <Button variant="ghost" size="sm" title="Voice Call">
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  title="Voice Call"
+                  onClick={() => {
+                    toast.info('Voice Call Feature', {
+                      description: 'Phone calling feature coming soon. Use the in-app messaging for now.',
+                      duration: 3000
+                    });
+                  }}
+                >
                   <Phone className="size-4" />
                 </Button>
-                <Button variant="ghost" size="sm" title="Video Call">
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  title="Video Call"
+                  onClick={() => {
+                    toast.info('Video Call Feature', {
+                      description: 'Video calling will be available in the next update.',
+                      duration: 3000
+                    });
+                  }}
+                >
                   <Video className="size-4" />
                 </Button>
-                <Button variant="ghost" size="sm" title="More Options">
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  title="More Options"
+                  onClick={() => {
+                    toast.info('More options', {
+                      description: 'Additional chat features coming soon'
+                    });
+                  }}
+                >
                   <MoreVertical className="size-4" />
                 </Button>
               </div>

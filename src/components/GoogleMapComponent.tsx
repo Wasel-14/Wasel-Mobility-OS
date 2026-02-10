@@ -1,339 +1,187 @@
 /**
- * Enhanced Google Maps Component
- * 
- * Production-ready Google Maps integration with:
- * - Real-time route rendering
- * - Live GPS tracking
- * - Polyline decoding
- * - Custom markers with Wassel branding
+ * Google Maps Component - Real Google Maps Integration
+ * Replaces Leaflet with actual Google Maps JavaScript API
  */
 
-import { useEffect, useRef, useState, memo } from 'react';
-import { initGoogleMaps, calculateRoute, type Coordinates, type RouteResult } from '../utils/googleMaps';
-import { Loader2 } from 'lucide-react';
-
-export interface MapLocation {
-  lat: number;
-  lng: number;
-  label: string;
-  type: 'start' | 'stop' | 'destination' | 'current' | 'driver';
-}
+import { useEffect, useRef, useState } from 'react';
+import { Loader } from '@googlemaps/js-api-loader';
+import { INTEGRATION_CONFIG } from '../services/integrations';
 
 interface GoogleMapComponentProps {
-  locations: MapLocation[];
-  showRoute?: boolean;
-  center?: Coordinates;
+  center?: { lat: number; lng: number };
   zoom?: number;
-  height?: string;
+  markers?: Array<{
+    position: { lat: number; lng: number };
+    title?: string;
+    icon?: string;
+  }>;
+  route?: {
+    origin: { lat: number; lng: number };
+    destination: { lat: number; lng: number };
+    waypoints?: Array<{ lat: number; lng: number }>;
+  };
+  onMapClick?: (lat: number, lng: number) => void;
   className?: string;
-  onRouteCalculated?: (route: RouteResult) => void;
-  liveTracking?: boolean; // Enable real-time driver tracking
 }
 
-export const GoogleMapComponent = memo(function GoogleMapComponent({
-  locations,
-  showRoute = true,
-  center,
+export function GoogleMapComponent({
+  center = { lat: 25.2048, lng: 55.2708 }, // Dubai default
   zoom = 12,
-  height = '400px',
-  className = '',
-  onRouteCalculated,
-  liveTracking = false,
+  markers = [],
+  route,
+  onMapClick,
+  className = 'w-full h-96 rounded-lg'
 }: GoogleMapComponentProps) {
-  const mapRef = useRef<google.maps.Map | null>(null);
-  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const googleMapRef = useRef<google.maps.Map | null>(null);
   const markersRef = useRef<google.maps.Marker[]>([]);
-  const polylineRef = useRef<google.maps.Polyline | null>(null);
-  const directionRendererRef = useRef<google.maps.DirectionsRenderer | null>(null);
-  
-  const [loading, setLoading] = useState(true);
+  const directionsRendererRef = useRef<google.maps.DirectionsRenderer | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [routeInfo, setRouteInfo] = useState<RouteResult | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  // Initialize Google Maps
   useEffect(() => {
-    let mounted = true;
+    if (!INTEGRATION_CONFIG.googleMaps.enabled) {
+      setError('Google Maps API key not configured');
+      setLoading(false);
+      return;
+    }
 
-    async function initialize() {
-      try {
-        if (!mapContainerRef.current) return;
+    const loader = new Loader({
+      apiKey: INTEGRATION_CONFIG.googleMaps.apiKey,
+      version: 'weekly',
+      libraries: ['places', 'geometry']
+    });
 
-        setLoading(true);
-        const maps = await initGoogleMaps();
+    loader
+      .load()
+      .then(() => {
+        if (!mapRef.current) return;
 
-        if (!mounted) return;
-
-        // Determine center
-        const mapCenter = center || (locations.length > 0
-          ? { lat: locations[0].lat, lng: locations[0].lng }
-          : { lat: 25.2048, lng: 55.2708 }); // Dubai default
-
-        // Create map with Wassel styling
-        const map = new maps.Map(mapContainerRef.current, {
-          center: mapCenter,
+        // Initialize map
+        const map = new google.maps.Map(mapRef.current, {
+          center,
           zoom,
           styles: [
             {
-              featureType: 'water',
-              elementType: 'geometry',
-              stylers: [{ color: '#a0d6e8' }],
-            },
-            {
-              featureType: 'landscape',
-              elementType: 'geometry',
-              stylers: [{ color: '#f5f5f5' }],
-            },
-            {
               featureType: 'poi',
-              elementType: 'geometry',
-              stylers: [{ color: '#e8ede7' }],
-            },
-            {
-              featureType: 'road',
-              elementType: 'geometry',
-              stylers: [{ color: '#ffffff' }],
-            },
-            {
-              featureType: 'road',
-              elementType: 'labels.text.fill',
-              stylers: [{ color: '#757575' }],
-            },
-            {
-              featureType: 'road.highway',
-              elementType: 'geometry',
-              stylers: [{ color: '#f0f0f0' }],
-            },
-            {
-              featureType: 'road.highway',
-              elementType: 'geometry.stroke',
-              stylers: [{ color: '#008080' }, { weight: 1 }],
-            },
+              elementType: 'labels',
+              stylers: [{ visibility: 'off' }]
+            }
           ],
-          disableDefaultUI: false,
-          zoomControl: true,
-          mapTypeControl: false,
-          streetViewControl: false,
+          mapTypeControl: true,
+          streetViewControl: true,
           fullscreenControl: true,
         });
 
-        mapRef.current = map;
+        googleMapRef.current = map;
 
-        // Create directions renderer for route visualization
-        const directionsRenderer = new maps.DirectionsRenderer({
-          map,
-          suppressMarkers: true, // We'll add custom markers
-          polylineOptions: {
-            strokeColor: '#008080',
-            strokeWeight: 5,
-            strokeOpacity: 0.8,
-          },
-        });
-        directionRendererRef.current = directionsRenderer;
+        // Handle map clicks
+        if (onMapClick) {
+          map.addListener('click', (e: google.maps.MapMouseEvent) => {
+            if (e.latLng) {
+              onMapClick(e.latLng.lat(), e.latLng.lng());
+            }
+          });
+        }
 
         setLoading(false);
-        setError(null);
-      } catch (err) {
-        if (mounted) {
-          setLoading(false);
-          setError(err instanceof Error ? err.message : 'Failed to load map');
-          console.error('Error initializing Google Maps:', err);
-        }
-      }
-    }
+      })
+      .catch((err) => {
+        console.error('Error loading Google Maps:', err);
+        setError('Failed to load Google Maps');
+        setLoading(false);
+      });
+  }, [center.lat, center.lng, zoom, onMapClick]);
 
-    initialize();
-
-    return () => {
-      mounted = false;
-    };
-  }, []); // Only initialize once
-
-  // Update markers and route when locations change
+  // Update markers
   useEffect(() => {
-    if (!mapRef.current || loading || locations.length === 0) return;
-
-    const map = mapRef.current;
+    if (!googleMapRef.current) return;
 
     // Clear existing markers
     markersRef.current.forEach(marker => marker.setMap(null));
     markersRef.current = [];
 
-    // Clear existing polyline
-    if (polylineRef.current) {
-      polylineRef.current.setMap(null);
-      polylineRef.current = null;
+    // Add new markers
+    markers.forEach(markerData => {
+      const marker = new google.maps.Marker({
+        position: markerData.position,
+        map: googleMapRef.current!,
+        title: markerData.title,
+        icon: markerData.icon,
+      });
+      markersRef.current.push(marker);
+    });
+  }, [markers]);
+
+  // Draw route
+  useEffect(() => {
+    if (!googleMapRef.current || !route) return;
+
+    // Clear existing route
+    if (directionsRendererRef.current) {
+      directionsRendererRef.current.setMap(null);
     }
 
-    // Create custom markers
-    const bounds = new google.maps.LatLngBounds();
-    const newMarkers: google.maps.Marker[] = [];
-
-    locations.forEach((loc) => {
-      const position = new google.maps.LatLng(loc.lat, loc.lng);
-      
-      // Custom marker icon based on type
-      let icon: google.maps.Icon | undefined;
-      let markerColor = '#008080'; // Primary teal
-      
-      if (loc.type === 'start') {
-        markerColor = '#008080'; // Teal
-      } else if (loc.type === 'destination') {
-        markerColor = '#880044'; // Burgundy
-      } else if (loc.type === 'driver') {
-        markerColor = '#0ea5e9'; // Blue
-      } else if (loc.type === 'stop') {
-        markerColor = '#607D4B'; // Olive green
+    const directionsService = new google.maps.DirectionsService();
+    const directionsRenderer = new google.maps.DirectionsRenderer({
+      map: googleMapRef.current,
+      suppressMarkers: false,
+      polylineOptions: {
+        strokeColor: '#4F46E5',
+        strokeWeight: 5,
+        strokeOpacity: 0.8,
       }
-
-      // SVG marker
-      icon = {
-        path: google.maps.SymbolPath.CIRCLE,
-        scale: 10,
-        fillColor: markerColor,
-        fillOpacity: 1,
-        strokeColor: '#ffffff',
-        strokeWeight: 3,
-      };
-
-      const marker = new google.maps.Marker({
-        position,
-        map,
-        title: loc.label,
-        icon,
-        animation: loc.type === 'driver' && liveTracking 
-          ? google.maps.Animation.BOUNCE 
-          : undefined,
-      });
-
-      // Info window
-      const infoWindow = new google.maps.InfoWindow({
-        content: `
-          <div style="padding: 8px; font-family: sans-serif;">
-            <h3 style="margin: 0 0 4px; font-size: 14px; font-weight: 600; color: #008080;">
-              ${loc.label}
-            </h3>
-            <p style="margin: 0; font-size: 12px; color: #6b7280;">
-              ${loc.type === 'start' ? 'Starting Point' :
-                loc.type === 'destination' ? 'Destination' :
-                loc.type === 'driver' ? 'Driver Location' :
-                loc.type === 'current' ? 'Your Location' :
-                'Stop'}
-            </p>
-          </div>
-        `,
-      });
-
-      marker.addListener('click', () => {
-        infoWindow.open(map, marker);
-      });
-
-      newMarkers.push(marker);
-      bounds.extend(position);
     });
 
-    markersRef.current = newMarkers;
+    directionsRendererRef.current = directionsRenderer;
 
-    // Calculate and display route if needed
-    if (showRoute && locations.length >= 2) {
-      const start = locations.find(l => l.type === 'start') || locations[0];
-      const end = locations.find(l => l.type === 'destination') || locations[locations.length - 1];
-      const waypoints = locations.filter(l => l.type === 'stop');
+    const waypoints = route.waypoints?.map(wp => ({
+      location: new google.maps.LatLng(wp.lat, wp.lng),
+      stopover: true,
+    })) || [];
 
-      calculateRoute(
-        { lat: start.lat, lng: start.lng },
-        { lat: end.lat, lng: end.lng },
-        waypoints.length > 0 ? waypoints.map(w => ({ lat: w.lat, lng: w.lng })) : undefined
-      )
-        .then(route => {
-          setRouteInfo(route);
-          onRouteCalculated?.(route);
-
-          // Render route using DirectionsRenderer
-          const directionsService = new google.maps.DirectionsService();
-          directionsService.route(
-            {
-              origin: { lat: start.lat, lng: start.lng },
-              destination: { lat: end.lat, lng: end.lng },
-              waypoints: waypoints.map(w => ({
-                location: new google.maps.LatLng(w.lat, w.lng),
-                stopover: true,
-              })),
-              travelMode: google.maps.TravelMode.DRIVING,
-            },
-            (result, status) => {
-              if (status === google.maps.DirectionsStatus.OK && result) {
-                directionRendererRef.current?.setDirections(result);
-              }
-            }
-          );
-        })
-        .catch(err => {
-          console.error('Error calculating route:', err);
-        });
-    }
-
-    // Fit bounds to show all markers
-    if (newMarkers.length > 0) {
-      map.fitBounds(bounds);
-      
-      // Adjust zoom if only one marker
-      if (newMarkers.length === 1) {
-        map.setZoom(15);
+    directionsService.route(
+      {
+        origin: new google.maps.LatLng(route.origin.lat, route.origin.lng),
+        destination: new google.maps.LatLng(route.destination.lat, route.destination.lng),
+        waypoints,
+        travelMode: google.maps.TravelMode.DRIVING,
+        optimizeWaypoints: true,
+      },
+      (result, status) => {
+        if (status === google.maps.DirectionsStatus.OK && result) {
+          directionsRenderer.setDirections(result);
+        } else {
+          console.error('Directions request failed:', status);
+        }
       }
-    }
-  }, [locations, showRoute, onRouteCalculated, liveTracking, loading]);
+    );
+  }, [route]);
 
-  // Loading state
   if (loading) {
     return (
-      <div
-        style={{ height, width: '100%' }}
-        className={`flex items-center justify-center bg-gray-100 rounded-lg ${className}`}
-      >
+      <div className={`${className} flex items-center justify-center bg-gray-100 dark:bg-gray-800`}>
         <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto mb-2" />
-          <p className="text-sm text-muted-foreground">Loading map...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-sm text-muted-foreground">Loading Google Maps...</p>
         </div>
       </div>
     );
   }
 
-  // Error state
   if (error) {
     return (
-      <div
-        style={{ height, width: '100%' }}
-        className={`flex items-center justify-center bg-red-50 rounded-lg border-2 border-red-200 ${className}`}
-      >
-        <div className="text-center p-4">
-          <p className="text-red-600 font-medium mb-1">Failed to load map</p>
-          <p className="text-sm text-red-500">{error}</p>
+      <div className={`${className} flex items-center justify-center bg-gray-100 dark:bg-gray-800 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-lg`}>
+        <div className="text-center p-6">
+          <p className="text-red-500 font-semibold mb-2">⚠️ Map Error</p>
+          <p className="text-sm text-muted-foreground">{error}</p>
+          <p className="text-xs text-muted-foreground mt-2">
+            Falling back to simple distance calculations
+          </p>
         </div>
       </div>
     );
   }
 
-  return (
-    <div className="space-y-2">
-      <div
-        ref={mapContainerRef}
-        style={{ height, width: '100%' }}
-        className={`rounded-lg overflow-hidden border border-border shadow-sm ${className}`}
-        role="region"
-        aria-label="Interactive map showing locations and route"
-      />
-      
-      {/* Route info */}
-      {routeInfo && (
-        <div className="flex items-center justify-between px-4 py-2 bg-primary/10 rounded-lg text-sm">
-          <span className="text-muted-foreground">
-            Distance: <strong className="text-foreground">{(routeInfo.distance / 1000).toFixed(1)} km</strong>
-          </span>
-          <span className="text-muted-foreground">
-            Duration: <strong className="text-foreground">{Math.round(routeInfo.duration / 60)} min</strong>
-          </span>
-        </div>
-      )}
-    </div>
-  );
-});
+  return <div ref={mapRef} className={className} />;
+}

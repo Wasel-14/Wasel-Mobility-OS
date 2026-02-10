@@ -72,8 +72,60 @@ export function OfferRide() {
         toast.error('Please sign in to offer a ride');
         return;
     }
-    if (!from || !to || !date || !time || !price || !vehicle) {
-      toast.error('Please enter all required details');
+    
+    // Comprehensive validation
+    if (!from || !to) {
+      toast.error('Please enter both pickup and destination locations');
+      return;
+    }
+    
+    if (!date || !time) {
+      toast.error('Please select departure date and time');
+      return;
+    }
+    
+    // Check if date/time is in the future
+    const departureDateTime = new Date(`${date}T${time}`);
+    if (departureDateTime <= new Date()) {
+      toast.error('Departure time must be in the future');
+      return;
+    }
+    
+    // Validate return trip details if Raje3
+    if (tripType === 'raje3') {
+      if (!returnDate || !returnTime) {
+        toast.error('Please enter return date and time for Raje3 trip');
+        return;
+      }
+      
+      const returnDateTime = new Date(`${returnDate}T${returnTime}`);
+      if (returnDateTime <= departureDateTime) {
+        toast.error('Return time must be after departure time');
+        return;
+      }
+    }
+    
+    if (!vehicle || vehicle.trim().length < 3) {
+      toast.error('Please enter your vehicle model');
+      return;
+    }
+    
+    // Validate seats
+    const numSeats = parseInt(seats);
+    if (isNaN(numSeats) || numSeats < 1 || numSeats > 8) {
+      toast.error('Please enter a valid number of seats (1-8)');
+      return;
+    }
+    
+    // Validate price
+    const priceValue = parseFloat(price);
+    if (isNaN(priceValue) || priceValue < 5) {
+      toast.error('Please enter a valid price (minimum AED 5)');
+      return;
+    }
+    
+    if (priceValue > 1000) {
+      toast.error('Price seems too high. Please verify.');
       return;
     }
     
@@ -88,14 +140,32 @@ export function OfferRide() {
             return_date: returnDate,
             return_time: returnTime,
             vehicle_model: vehicle,
-            total_seats: parseInt(seats),
-            price_per_seat: parseFloat(price),
+            total_seats: numSeats,
+            price_per_seat: priceValue,
             accept_packages: acceptPackages,
             notes
         });
-        toast.success('Ride published successfully!');
-    } catch (error) {
-        toast.error('Failed to publish ride');
+        toast.success('Ride published successfully!', {
+          description: 'Your ride is now visible to other users'
+        });
+        
+        // Reset form
+        setFrom('');
+        setTo('');
+        setStops([]);
+        setDate('');
+        setTime('');
+        setReturnDate('');
+        setReturnTime('');
+        setVehicle('');
+        setSeats('4');
+        setPrice('');
+        setNotes('');
+        setAcceptPackages(false);
+    } catch (error: any) {
+        toast.error('Failed to publish ride', {
+          description: error.message || 'Please try again'
+        });
     }
   };
 

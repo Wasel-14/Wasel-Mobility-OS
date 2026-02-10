@@ -120,8 +120,16 @@ export function useNotifications() {
       setConnectionStatus('online');
       retryCountRef.current = 0; // Reset retry count on success
     } catch (err: any) {
-      // Don't log authentication errors as errors - user might not be logged in
-      if (err.message === 'Not authenticated') {
+      // Don't log authentication errors as errors - user might not be logged in yet
+      if (err.message === 'Not authenticated' || err.message.includes('Unauthorized')) {
+        setConnectionStatus('offline');
+        setLoading(false);
+        return;
+      }
+
+      // Don't treat "Failed to fetch notifications" as a critical error during login
+      if (err.message.includes('Failed to fetch notifications')) {
+        console.warn('Notifications not yet available (user may be logging in)');
         setConnectionStatus('offline');
         setLoading(false);
         return;

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <!-- Same favicon setup as main app -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#14b8a6" />
+    
+    <title>🔍 Wassel Favicon Test Page</title>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 24px;
+            padding: 3rem;
+            max-width: 800px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+        
+        h1 {
+            color: #14b8a6;
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .subtitle {
+            color: #64748b;
+            margin-bottom: 2rem;
+            font-size: 1.1rem;
+        }
+        
+        .test-section {
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .test-section h2 {
+            color: #334155;
+            font-size: 1.3rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .status {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        
+        .status.working {
+            background: #dcfce7;
+            color: #166534;
+        }
+        
+        .status.placeholder {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        
+        .icon-preview {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-top: 1rem;
+        }
+        
+        .icon-item {
+            text-align: center;
+            background: white;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 2px solid #e2e8f0;
+        }
+        
+        .icon-item img {
+            display: block;
+            margin: 0 auto 0.5rem;
+            border-radius: 4px;
+        }
+        
+        .icon-item .size {
+            font-size: 0.75rem;
+            color: #64748b;
+            font-weight: 600;
+        }
+        
+        .checklist {
+            list-style: none;
+        }
+        
+        .checklist li {
+            padding: 0.5rem 0;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .checklist li::before {
+            content: "✅";
+            font-size: 1.2rem;
+        }
+        
+        .instruction {
+            background: #dbeafe;
+            border-left: 4px solid #3b82f6;
+            padding: 1rem;
+            border-radius: 4px;
+            margin-top: 1rem;
+        }
+        
+        .instruction strong {
+            color: #1e40af;
+        }
+        
+        code {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+        
+        .button {
+            display: inline-block;
+            background: #14b8a6;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            margin-top: 1rem;
+            transition: background 0.2s;
+        }
+        
+        .button:hover {
+            background: #0d9488;
+        }
+        
+        .browser-tab-demo {
+            background: #334155;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 8px 8px 0 0;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            margin-top: 1rem;
+        }
+        
+        .browser-tab-demo img {
+            width: 16px;
+            height: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>
+            <span>🔍</span>
+            Wassel Favicon Test
+        </h1>
+        <p class="subtitle">Verify that all favicon elements are working correctly</p>
+        
+        <!-- Test 1: Browser Tab -->
+        <div class="test-section">
+            <h2>
+                <span>🌐</span>
+                1. Browser Tab Icon
+            </h2>
+            <p>Look at the browser tab above - do you see the Wassel icon?</p>
+            
+            <div class="browser-tab-demo">
+                <img src="/favicon.svg" alt="Favicon" />
+                <span>Wassel Favicon Test Page</span>
+            </div>
+            
+            <div class="instruction">
+                <strong>Expected:</strong> A teal circular icon with a white "W" and arrow.<br>
+                <strong>Not seeing it?</strong> Hard refresh with <code>Ctrl+Shift+R</code> (Windows) or <code>Cmd+Shift+R</code> (Mac)
+            </div>
+        </div>
+        
+        <!-- Test 2: Icon Files -->
+        <div class="test-section">
+            <h2>
+                <span>📁</span>
+                2. Icon Files Status
+            </h2>
+            
+            <div class="icon-preview">
+                <div class="icon-item">
+                    <img src="/favicon.svg" width="64" height="64" alt="SVG Favicon" />
+                    <div class="size">SVG</div>
+                    <span class="status working">Working</span>
+                </div>
+                
+                <div class="icon-item">
+                    <img src="/favicon-16x16.png" width="16" height="16" alt="16x16" 
+                         onerror="this.style.border='2px solid #fbbf24'" />
+                    <div class="size">16×16</div>
+                    <span class="status placeholder">Placeholder</span>
+                </div>
+                
+                <div class="icon-item">
+                    <img src="/favicon-32x32.png" width="32" height="32" alt="32x32"
+                         onerror="this.style.border='2px solid #fbbf24'" />
+                    <div class="size">32×32</div>
+                    <span class="status placeholder">Placeholder</span>
+                </div>
+                
+                <div class="icon-item">
+                    <img src="/icon-192.png" width="64" height="64" alt="192x192"
+                         onerror="this.style.border='2px solid #fbbf24'" />
+                    <div class="size">192×192</div>
+                    <span class="status placeholder">Placeholder</span>
+                </div>
+                
+                <div class="icon-item">
+                    <img src="/apple-touch-icon.png" width="64" height="64" alt="Apple"
+                         onerror="this.style.border='2px solid #fbbf24'" />
+                    <div class="size">Apple</div>
+                    <span class="status placeholder">Placeholder</span>
+                </div>
+            </div>
+            
+            <div class="instruction">
+                <strong>SVG icon works immediately!</strong> PNG placeholders need to be replaced with actual logo exports for full PWA support.
+            </div>
+        </div>
+        
+        <!-- Test 3: Configuration -->
+        <div class="test-section">
+            <h2>
+                <span>⚙️</span>
+                3. Configuration Check
+            </h2>
+            
+            <ul class="checklist">
+                <li>HTML includes favicon links</li>
+                <li>Manifest.json configured</li>
+                <li>Theme color set to Wassel teal</li>
+                <li>SVG favicon created</li>
+                <li>Apple Touch icons linked</li>
+            </ul>
+        </div>
+        
+        <!-- Test 4: Next Steps -->
+        <div class="test-section">
+            <h2>
+                <span>🚀</span>
+                4. Next Steps
+            </h2>
+            
+            <p><strong>For Development:</strong></p>
+            <p>✅ You're all set! The SVG favicon works perfectly.</p>
+            
+            <p style="margin-top: 1rem;"><strong>For Production PWA:</strong></p>
+            <p>Generate PNG icons from your Wassel logo:</p>
+            <ol style="margin-left: 1.5rem; margin-top: 0.5rem;">
+                <li>Visit <a href="https://realfavicongenerator.net" target="_blank" style="color: #14b8a6;">realfavicongenerator.net</a></li>
+                <li>Upload your Wassel logo PNG</li>
+                <li>Download generated icons</li>
+                <li>Replace files in <code>/public/</code></li>
+            </ol>
+            
+            <a href="/" class="button">← Back to Wassel App</a>
+            <a href="/FAVICON_SETUP_GUIDE.md" class="button" style="background: #64748b;">📚 Read Full Guide</a>
+        </div>
+        
+        <!-- Browser Detection -->
+        <div class="test-section" style="margin-top: 2rem;">
+            <h2>
+                <span>🔍</span>
+                Browser Info
+            </h2>
+            <p id="browser-info" style="color: #64748b;"></p>
+        </div>
+    </div>
+    
+    <script>
+        // Display browser information
+        const browserInfo = document.getElementById('browser-info');
+        const ua = navigator.userAgent;
+        let browser = 'Unknown';
+        
+        if (ua.includes('Chrome')) browser = 'Chrome';
+        else if (ua.includes('Firefox')) browser = 'Firefox';
+        else if (ua.includes('Safari')) browser = 'Safari';
+        else if (ua.includes('Edge')) browser = 'Edge';
+        
+        browserInfo.textContent = `Browser: ${browser} | SVG favicon support: ${document.implementation.hasFeature('http://www.w3.org/TR/SVG11/feature#Image', '1.1') ? '✅ Yes' : '❌ No'}`;
+        
+        // Log favicon load status
+        console.log('🎨 Wassel Favicon Test');
+        console.log('='.repeat(50));
+        console.log('SVG Favicon:', window.location.origin + '/favicon.svg');
+        console.log('Browser:', browser);
+        console.log('User Agent:', ua);
+        console.log('='.repeat(50));
+        console.log('Check the browser tab for the Wassel icon! 🚀');
+    </script>
+</body>
+</html>

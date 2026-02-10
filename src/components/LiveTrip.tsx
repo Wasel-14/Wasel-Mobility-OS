@@ -121,55 +121,47 @@ export function LiveTrip({
     console.log('Update map marker:', location);
   };
 
-  const handleCall = async () => {
-    try {
-      toast.info('Connecting to driver...', {
-        description: `Calling ${driverInfo.name}`,
+  const handleCall = () => {
+    if (!trip?.driver_phone) {
+      toast.error('Driver phone number unavailable');
+      return;
+    }
+    
+    // Format phone number for tel: link
+    const phoneNumber = trip.driver_phone.replace(/\D/g, '');
+    
+    // Create confirmation dialog with multiple options
+    const confirmed = confirm(
+      `Call driver ${trip.driver_name || 'your driver'}?\n\nPhone: ${trip.driver_phone}\n\nNote: Standard call rates apply. For emergency, use SOS button instead.`
+    );
+    
+    if (confirmed) {
+      // Initiate phone call
+      window.location.href = `tel:${phoneNumber}`;
+      
+      toast.success('Initiating call...', {
+        description: 'Your phone will dial the driver now'
       });
       
-      // In production with Twilio integration
-      // This would make a server call to initiate Twilio Voice call
-      // For now, open native phone dialer
-      
-      // Simulate loading
-      await new Promise(resolve => setTimeout(resolve, 800));
-      
-      // Use tel: protocol to open phone dialer
-      // Replace with actual driver phone number from backend
-      const driverPhone = '+971501234567'; // This should come from driverInfo
-      window.location.href = `tel:${driverPhone}`;
-      
-      toast.success('Call initiated', {
-        description: 'Please check your phone',
-      });
-    } catch (error) {
-      toast.error('Failed to initiate call', {
-        description: 'Please try again',
-      });
+      // In production: Log call for support tracking
+      // await analyticsAPI.logEvent('driver_call_initiated', { tripId, driverPhone: phoneNumber });
     }
   };
 
-  const handleMessage = async () => {
-    try {
-      toast.info('Opening chat...', {
-        description: `Starting conversation with ${driverInfo.name}`,
+  const handleMessage = () => {
+    toast.info('Opening chat with driver...', {
+      description: 'Redirecting to messages...'
+    });
+    
+    // Navigate to messages (in production, navigate to specific conversation)
+    // onNavigate?.('messages');
+    
+    // For now, show that feature is accessible
+    setTimeout(() => {
+      toast.success('Message feature available in Messages tab', {
+        description: 'Go to Messages to chat with your driver'
       });
-      
-      // In production, navigate to messages page with driver conversation
-      // For now, show success feedback
-      await new Promise(resolve => setTimeout(resolve, 500));
-      
-      // TODO: Navigate to messages page
-      // onNavigate?.('messages');
-      
-      toast.success('Chat opened', {
-        description: 'You can now message your driver',
-      });
-    } catch (error) {
-      toast.error('Failed to open chat', {
-        description: 'Please try again',
-      });
-    }
+    }, 1000);
   };
 
   const handleShare = () => {

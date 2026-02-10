@@ -1,10 +1,6 @@
-import { ScanSearch, CirclePlus, TrendingUp, MessagesSquare, CreditCard, Locate, UsersRound, TrendingUpIcon, MapPin, Clock, Star, Zap, Target, Award } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { Button } from './ui/button';
-import { Badge } from './ui/badge';
 import { WorkflowGuide } from './WorkflowGuide';
 import { Logo } from './Logo';
-import wasselLogo from 'figma:asset/1ccf434105a811706fd618a3b652ae052ecf47e1.png';
+import wasselLogo from 'figma:asset/da4c8919d9f7e71040fd3a758750497a3de5b913.png';
 import { useAuth } from '../contexts/AuthContext';
 
 interface DashboardProps {
@@ -89,8 +85,18 @@ export function Dashboard({ onNavigate }: DashboardProps) {
         
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div className="flex items-start gap-4">
-            <div className="bg-white rounded-2xl p-4 shadow-xl">
-              <img src={wasselLogo} alt="Wassel" className="h-14 w-auto" />
+            {/* Perfect circular logo - matching brand standards */}
+            <div className="w-20 h-20 aspect-square rounded-full overflow-hidden bg-white shadow-xl flex items-center justify-center">
+              <img 
+                src={wasselLogo} 
+                alt="Wassel" 
+                className="w-full h-full object-cover"
+                style={{
+                  clipPath: 'circle(50% at 50% 50%)',
+                  WebkitMaskImage: '-webkit-radial-gradient(circle, white 100%, transparent 100%)',
+                  maskImage: 'radial-gradient(circle, white 100%, transparent 100%)',
+                }}
+              />
             </div>
             <div>
               <h1 className="text-white text-3xl mb-1">
@@ -104,7 +110,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                 </Badge>
                 {profile?.email_verified && (
                   <Badge className="bg-white/20 text-white border-white/30 backdrop-blur-sm">
-                    <Award className="w-3 h-3 mr-1" />
+                    <Shield className="w-3 h-3 mr-1" />
                     Verified Driver
                   </Badge>
                 )}
@@ -119,7 +125,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
               <p className="text-sm text-white/80">Total Trips</p>
             </div>
             <div className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl p-4 text-center">
-              <Target className="w-6 h-6 text-white mx-auto mb-2" />
+              <Package className="w-6 h-6 text-white mx-auto mb-2" />
               <p className="text-2xl font-bold">320 kg</p>
               <p className="text-sm text-white/80">CO₂ Saved</p>
             </div>
@@ -148,7 +154,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                 <CardDescription className="text-base">Search for available rides across cities</CardDescription>
               </div>
               <div className="w-16 h-16 bg-gradient-to-br from-primary to-blue-600 rounded-2xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
-                <ScanSearch className="w-8 h-8 text-white" />
+                <Compass className="w-8 h-8 text-white" />
               </div>
             </div>
           </CardHeader>
@@ -214,7 +220,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle className="text-base">Upcoming Trips</CardTitle>
-              <TrendingUpIcon className="w-5 h-5 text-gray-400" />
+              <TrendingUp className="w-5 h-5 text-gray-400" />
             </div>
           </CardHeader>
           <CardContent>
@@ -229,7 +235,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle className="text-base">Messages</CardTitle>
-              <MessagesSquare className="w-5 h-5 text-gray-400" />
+              <MessageSquare className="w-5 h-5 text-gray-400" />
             </div>
           </CardHeader>
           <CardContent>

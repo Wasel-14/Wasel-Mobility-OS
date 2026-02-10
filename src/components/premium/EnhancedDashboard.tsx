@@ -17,11 +17,13 @@ import {
   Star,
   Zap,
   Award,
+  Bike,
   Truck,
   Users,
   PawPrint,
   School,
   Stethoscope,
+  Key,
   Bus,
   Crown,
   Gift,
@@ -46,12 +48,15 @@ export function EnhancedDashboard({ onNavigate }: EnhancedDashboardProps) {
   ];
 
   const services = [
-    { id: 'logistics', name: 'Logistics', icon: Package, color: 'from-blue-500 to-cyan-500' },
-    { id: 'ride-booking', name: 'Ride Services', icon: Car, color: 'from-teal-500 to-teal-700' },
-    { id: 'special-care', name: 'Special Care', icon: PawPrint, color: 'from-orange-400 to-red-500' },
-    { id: 'education', name: 'Education', icon: School, color: 'from-yellow-400 to-amber-600' },
-    { id: 'health', name: 'Health', icon: Stethoscope, color: 'from-red-500 to-rose-700' },
-    { id: 'lifestyle', name: 'Lifestyle', icon: Sparkles, color: 'from-green-500 to-emerald-600' },
+    { id: 'delivery', name: 'Delivery', icon: Package, color: 'from-blue-500 to-cyan-500' },
+    { id: 'motorcycles', name: 'Motorcycles', icon: Bike, color: 'from-orange-500 to-red-600' },
+    { id: 'freight', name: 'Freight', icon: Truck, color: 'from-slate-600 to-slate-800' },
+    { id: 'carpool', name: 'Carpool', icon: Users, color: 'from-teal-500 to-teal-700' },
+    { id: 'pets', name: 'Pets', icon: PawPrint, color: 'from-orange-400 to-red-500' },
+    { id: 'school', name: 'School', icon: School, color: 'from-yellow-400 to-amber-600' },
+    { id: 'medical', name: 'Medical', icon: Stethoscope, color: 'from-red-500 to-rose-700' },
+    { id: 'rentals', name: 'Rentals', icon: Key, color: 'from-indigo-500 to-purple-600' },
+    { id: 'shuttles', name: 'Shuttles', icon: Bus, color: 'from-blue-600 to-indigo-700' },
     { id: 'luxury', name: 'Luxury', icon: Crown, color: 'from-amber-500 to-yellow-600' },
     { id: 'gifts', name: 'Gifts', icon: Gift, color: 'from-pink-500 to-purple-600' },
     { id: 'public-bus', name: 'Public Bus', icon: Bus, color: 'from-cyan-500 to-blue-600' },
@@ -78,12 +83,15 @@ export function EnhancedDashboard({ onNavigate }: EnhancedDashboardProps) {
 
   const getRouteForService = (serviceId: string) => {
     switch (serviceId) {
-      case 'logistics': return 'logistics';
-      case 'ride-booking': return 'ride-booking';
-      case 'special-care': return 'special-care';
-      case 'education': return 'education';
-      case 'health': return 'health';
-      case 'lifestyle': return 'lifestyle';
+      case 'delivery': return 'package-delivery';
+      case 'motorcycles': return 'motorcycles';
+      case 'freight': return 'freight';
+      case 'carpool': return 'carpool';
+      case 'pets': return 'pets';
+      case 'school': return 'school';
+      case 'medical': return 'medical';
+      case 'rentals': return 'car-rentals';
+      case 'shuttles': return 'shuttle';
       case 'luxury': return 'luxury';
       case 'gifts': return 'gifts';
       case 'public-bus': return 'public-bus';

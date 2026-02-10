@@ -25,13 +25,22 @@ interface LanguageProviderProps {
 export function LanguageProvider({ children }: LanguageProviderProps) {
   const [language, setLanguageState] = useState<Language>(() => {
     // Get from localStorage or default to 'en'
-    const saved = localStorage.getItem('wassel-language');
-    return (saved === 'ar' ? 'ar' : 'en') as Language;
+    try {
+      const saved = localStorage.getItem('wassel-language');
+      return (saved === 'ar' ? 'ar' : 'en') as Language;
+    } catch (error) {
+      console.error('Failed to load language from localStorage:', error);
+      return 'en';
+    }
   });
 
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
-    localStorage.setItem('wassel-language', lang);
+    try {
+      localStorage.setItem('wassel-language', lang);
+    } catch (error) {
+      console.error('Failed to save language to localStorage:', error);
+    }
     
     // Update HTML dir attribute
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';

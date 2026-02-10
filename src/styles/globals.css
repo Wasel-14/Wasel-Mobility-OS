@@ -1,5 +1,42 @@
 @custom-variant dark (&:is(.dark *));
 
+/* ========================================
+   CRITICAL: PERFECT CIRCLE BRAND ELEMENTS
+   ======================================== */
+
+/* Perfect circular mask utility - matching brand logo geometry */
+.wassel-circle {
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  overflow: hidden;
+  clip-path: circle(50% at 50% 50%);
+  -webkit-mask-image: -webkit-radial-gradient(circle, white 100%, transparent 100%);
+  mask-image: radial-gradient(circle, white 100%, transparent 100%);
+}
+
+/* Ensure no rectangular artifacts on circular images */
+.wassel-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Remove any container borders/shadows from circular elements */
+.wassel-circle-container {
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+/* Perfect centering for circular brand elements */
+.wassel-circle-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* RTL Support */
 [dir="rtl"] {
   direction: rtl;
@@ -48,8 +85,8 @@
 
 :root {
   /* Wassel Color Palette - 60-30-10 Rule */
-  /* Primary (60%): Teal/Cyan - #006666 - Main brand color (WCAG AA compliant) */
-  /* Secondary (30%): Sage Green - #607D4B - Supporting color for backgrounds, secondary elements */
+  /* Primary (60%): Teal/Cyan - #008080 - Main brand color (WCAG AA compliant) */
+  /* Secondary (30%): Sage Green - #607D48B - Supporting color for backgrounds, secondary elements */
   /* Accent (10%): Maroon - #880044 - Attention-grabbing for CTAs, highlights, important indicators */
   
   --font-size: 16px;
@@ -59,14 +96,14 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: #006666; /* Darker for better contrast - 4.8:1 ratio */
+  --primary: #008080; /* Primary 60% - Teal */
   --primary-foreground: #ffffff;
-  --secondary: #607D4B;
+  --secondary: #607D48B; /* Secondary 30% - Grayish tone */
   --secondary-foreground: #ffffff;
   --muted: #f5f5f5;
   --muted-foreground: #6b7280;
-  --accent: #880044;
-  --accent-foreground: #ffffff;
+  --accent: #880044; /* Accent 10% - Maroon/Burgundy */
+  --accent-foreground: #ffffff; /* WHITE TEXT on accent color */
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   --border: rgba(0, 0, 0, 0.1);
@@ -75,21 +112,21 @@
   --switch-background: #d1d5db;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: #006666;
-  --chart-1: #006666;
-  --chart-2: #607D4B;
+  --ring: #008080;
+  --chart-1: #008080;
+  --chart-2: #607D48B;
   --chart-3: #80a060;
   --chart-4: #99f6e4;
   --chart-5: #880044;
   --radius: 0.75rem;
   --sidebar: #ffffff;
   --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: #006666;
+  --sidebar-primary: #008080;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #f0f9f9;
-  --sidebar-accent-foreground: #006666;
+  --sidebar-accent-foreground: #008080;
   --sidebar-border: rgba(0, 0, 0, 0.1);
-  --sidebar-ring: #006666;
+  --sidebar-ring: #008080;
 }
 
 .dark {
@@ -241,47 +278,4 @@
 
 html {
   font-size: var(--font-size);
-}
-
-/* ============================================
-   LOGO ROTATION ANIMATION
-   ============================================ */
-
-/* Keyframe for smooth logo rotation */
-@keyframes logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Apply rotation animation */
-.logo-rotate {
-  animation: logo-spin 10s linear infinite;
-  transform-origin: center center;
-}
-
-/* Pause animation on hover for better UX */
-.logo-icon-wrapper:hover .logo-rotate {
-  animation-play-state: paused;
-}
-
-/* Accessibility: Respect reduced motion preference */
-@media (prefers-reduced-motion: reduce) {
-  .logo-rotate {
-    animation: none !important;
-  }
-}
-
-/* Optional: Slightly scale up on hover */
-.logo-icon-wrapper:hover img {
-  transform: scale(1.05);
-  transition: transform 0.2s ease-out;
-}
-
-/* Ensure smooth transition when animation pauses */
-.logo-rotate {
-  transition: transform 0.2s ease-out;
 }

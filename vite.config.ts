@@ -9,8 +9,7 @@
       extensions: ['.js', '.jsx', '.ts', '.tsx', '.json'],
       alias: {
         'vaul@1.1.2': 'vaul',
-        'twilio@4': 'twilio',
-        'stripe@14': 'stripe',
+        'stripe@14.10.0': 'stripe',
         'sonner@2.0.3': 'sonner',
         'recharts@2.15.2': 'recharts',
         'react-resizable-panels@2.1.7': 'react-resizable-panels',
@@ -18,7 +17,7 @@
         'react-day-picker@8.10.1': 'react-day-picker',
         'lucide-react@0.487.0': 'lucide-react',
         'input-otp@1.4.2': 'input-otp',
-        'figma:asset/1ccf434105a811706fd618a3b652ae052ecf47e1.png': path.resolve(__dirname, './src/assets/1ccf434105a811706fd618a3b652ae052ecf47e1.png'),
+        'figma:asset/da4c8919d9f7e71040fd3a758750497a3de5b913.png': path.resolve(__dirname, './src/assets/da4c8919d9f7e71040fd3a758750497a3de5b913.png'),
         'embla-carousel-react@8.6.0': 'embla-carousel-react',
         'cmdk@1.1.1': 'cmdk',
         'class-variance-authority@0.7.1': 'class-variance-authority',

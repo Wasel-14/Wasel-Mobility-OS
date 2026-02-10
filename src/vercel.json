@@ -1,0 +1,72 @@
+{
+  "version": 2,
+  "name": "wassel",
+  "builds": [
+    {
+      "src": "package.json",
+      "use": "@vercel/static-build",
+      "config": {
+        "distDir": "dist"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "src": "/assets/(.*)",
+      "headers": {
+        "cache-control": "public, max-age=31536000, immutable"
+      }
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/index.html"
+    }
+  ],
+  "env": {
+    "VITE_SUPABASE_URL": "@wassel-supabase-url",
+    "VITE_SUPABASE_ANON_KEY": "@wassel-supabase-anon-key",
+    "VITE_GOOGLE_MAPS_API_KEY": "@wassel-google-maps-key",
+    "VITE_STRIPE_PUBLISHABLE_KEY": "@wassel-stripe-publishable-key",
+    "VITE_TWILIO_ACCOUNT_SID": "@wassel-twilio-account-sid",
+    "VITE_FIREBASE_API_KEY": "@wassel-firebase-api-key",
+    "VITE_FIREBASE_PROJECT_ID": "@wassel-firebase-project-id",
+    "VITE_FIREBASE_MESSAGING_SENDER_ID": "@wassel-firebase-messaging-sender-id",
+    "VITE_FIREBASE_APP_ID": "@wassel-firebase-app-id"
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-XSS-Protection",
+          "value": "1; mode=block"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(self)"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/:path*",
+      "destination": "/index.html"
+    }
+  ]
+}

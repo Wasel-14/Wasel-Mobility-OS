@@ -1,62 +1,148 @@
 /**
- * Firebase Messaging Service Worker
- * 
+ * Firebase Cloud Messaging Service Worker
  * Handles background push notifications
  */
 
-// Give the service worker access to Firebase Messaging.
-importScripts('https://www.gstatic.com/firebasejs/9.0.0/firebase-app-compat.js');
-importScripts('https://www.gstatic.com/firebasejs/9.0.0/firebase-messaging-compat.js');
+// Import Firebase scripts
+importScripts('https://www.gstatic.com/firebasejs/10.7.2/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/10.7.2/firebase-messaging-compat.js');
 
-// Initialize the Firebase app in the service worker
+// Initialize Firebase
 firebase.initializeApp({
-  apiKey: "YOUR_API_KEY", // Will be replaced by env variable
-  authDomain: "YOUR_AUTH_DOMAIN",
+  apiKey: "YOUR_FIREBASE_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
   projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_STORAGE_BUCKET",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
   appId: "YOUR_APP_ID"
 });
 
-// Retrieve an instance of Firebase Messaging
+// Retrieve Firebase Messaging instance
 const messaging = firebase.messaging();
 
 // Handle background messages
 messaging.onBackgroundMessage((payload) => {
-  console.log('[firebase-messaging-sw.js] Received background message:', payload);
-  
-  const notificationTitle = payload.notification.title || 'Wassel';
+  console.log('[FCM SW] Background message received:', payload);
+
+  const notificationTitle = payload.notification?.title || 'Wassel';
   const notificationOptions = {
-    body: payload.notification.body || 'You have a new notification',
-    icon: '/icon-192x192.png',
-    badge: '/icon-192x192.png',
-    tag: payload.data?.tag || 'wassel-notification',
-    data: payload.data,
-    actions: [
-      {
-        action: 'view',
-        title: 'View',
-      },
-      {
-        action: 'dismiss',
-        title: 'Dismiss',
-      },
-    ],
+    body: payload.notification?.body || '',
+    icon: payload.notification?.icon || '/icon-192.png',
+    badge: '/icon-192.png',
+    data: payload.data || {},
+    actions: getNotificationActions(payload.data?.type),
+    vibrate: getVibrationPattern(payload.data?.type),
+    requireInteraction: isHighPriority(payload.data?.type),
   };
 
   return self.registration.showNotification(notificationTitle, notificationOptions);
 });
 
-// Handle notification click
+/**
+ * Get notification actions based on type
+ */
+function getNotificationActions(type) {
+  switch (type) {
+    case 'ride_request':
+      return [
+        { action: 'accept', title: 'Accept', icon: '/icons/check.png' },
+        { action: 'reject', title: 'Reject', icon: '/icons/close.png' },
+      ];
+    
+    case 'driver_arriving':
+    case 'driver_arrived':
+      return [
+        { action: 'view', title: 'View Trip', icon: '/icons/map.png' },
+        { action: 'message', title: 'Message', icon: '/icons/chat.png' },
+      ];
+    
+    case 'new_message':
+      return [
+        { action: 'reply', title: 'Reply', icon: '/icons/reply.png' },
+        { action: 'view', title: 'View', icon: '/icons/eye.png' },
+      ];
+    
+    default:
+      return [
+        { action: 'open', title: 'Open' },
+      ];
+  }
+}
+
+/**
+ * Get vibration pattern based on notification type
+ */
+function getVibrationPattern(type) {
+  switch (type) {
+    case 'ride_request':
+      return [200, 100, 200, 100, 200];
+    
+    case 'driver_arriving':
+    case 'driver_arrived':
+      return [100, 50, 100];
+    
+    case 'payment_failed':
+    case 'system_alert':
+      return [300, 100, 300, 100, 300];
+    
+    default:
+      return [100];
+  }
+}
+
+/**
+ * Check if notification requires user interaction
+ */
+function isHighPriority(type) {
+  const highPriorityTypes = [
+    'ride_request',
+    'driver_arrived',
+    'payment_failed',
+    'system_alert',
+  ];
+  return highPriorityTypes.includes(type);
+}
+
+// Handle notification clicks
 self.addEventListener('notificationclick', (event) => {
-  console.log('[firebase-messaging-sw.js] Notification clicked:', event);
-  
+  console.log('[FCM SW] Notification clicked:', event.action);
+
   event.notification.close();
 
-  if (event.action === 'view') {
-    // Open the app
-    event.waitUntil(
-      clients.openWindow('/')
-    );
+  const data = event.notification.data;
+  const action = event.action;
+
+  // Handle different actions
+  let url = '/';
+
+  if (action === 'accept' && data.type === 'ride_request') {
+    url = `/app/driver-ride-requests?action=accept&id=${data.request_id}`;
+  } else if (action === 'reject' && data.type === 'ride_request') {
+    url = `/app/driver-ride-requests?action=reject&id=${data.request_id}`;
+  } else if (action === 'view' || action === 'open') {
+    url = data.url || '/app/dashboard';
+  } else if (action === 'message') {
+    url = `/app/messages?trip_id=${data.trip_id}`;
+  } else if (action === 'reply') {
+    url = `/app/messages?trip_id=${data.trip_id}&reply=true`;
   }
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      // Focus existing window if available
+      for (const client of clientList) {
+        if (client.url.includes(self.location.origin) && 'focus' in client) {
+          client.navigate(url);
+          return client.focus();
+        }
+      }
+
+      // Open new window
+      if (clients.openWindow) {
+        return clients.openWindow(url);
+      }
+    })
+  );
 });
+
+console.log('[FCM SW] Firebase Messaging Service Worker loaded');

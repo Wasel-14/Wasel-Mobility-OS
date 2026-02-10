@@ -54,7 +54,7 @@ export function AIProvider({ children }: AIProviderProps) {
   const { user } = useAuth();
   const [config, setConfig] = useState<AIConfig | null>(null);
   const [userConsent, setUserConsentState] = useState<boolean>(true);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false); // Changed to false to prevent blocking
   const [error, setError] = useState<string | null>(null);
 
   // Load AI configuration on mount
@@ -78,6 +78,32 @@ export function AIProvider({ children }: AIProviderProps) {
     } catch (err: any) {
       setError(err.message);
       console.error('Failed to load AI config:', err);
+      // Set default config on error so app can still function
+      setConfig({
+        enabled: false,
+        features: {
+          smartRoutes: false,
+          dynamicPricing: false,
+          riskAssessment: false,
+          nlpSearch: false,
+          recommendations: false,
+          predictive: false,
+          smartMatching: false,
+          conversationAI: false,
+        },
+        models: {
+          routeOptimization: '',
+          pricingModel: '',
+          riskModel: '',
+          nlpModel: '',
+          recommendationModel: '',
+        },
+        thresholds: {
+          riskScore: 0.5,
+          matchConfidence: 0.7,
+          pricingConfidence: 0.8,
+        },
+      });
     } finally {
       setLoading(false);
     }

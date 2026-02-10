@@ -3,21 +3,22 @@ import { cors } from "npm:hono/cors";
 import { logger } from "npm:hono/logger";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import * as kv from "./kv_store.tsx";
-import Stripe from "npm:stripe@14";
-import * as twilio from "./twilio.ts";
+import * as dbHelper from "./db_helper.tsx";
 
 const app = new Hono();
 
 // Initialize Supabase client with service role for admin operations
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const supabase = createClient(supabaseUrl, supabaseServiceRoleKey);
-
-// Initialize Stripe (you'll need to add STRIPE_SECRET_KEY to Supabase secrets)
-const stripeSecretKey = Deno.env.get('STRIPE_SECRET_KEY');
-const stripe = stripeSecretKey ? new Stripe(stripeSecretKey, {
-  apiVersion: '2023-10-16',
-}) : null;
+const supabase = createClient(supabaseUrl, supabaseServiceRoleKey, {
+  db: {
+    schema: 'public'
+  },
+  auth: {
+    autoRefreshToken: false,
+    persistSession: false
+  }
+});
 
 // Enable logger
 app.use('*', logger(console.log));
@@ -49,6 +50,8 @@ app.post("/make-server-0b1f4071/auth/signup", async (c) => {
       return c.json({ error: 'Missing required fields: email, password, or fullName' }, 400);
     }
 
+    console.log('Signup: Creating user for:', email);
+
     // Create user with admin API
     const { data: authData, error: authError } = await supabase.auth.admin.createUser({
       email,
@@ -72,6 +75,8 @@ app.post("/make-server-0b1f4071/auth/signup", async (c) => {
     if (!authData.user) {
       return c.json({ error: 'Failed to create user' }, 500);
     }
+
+    console.log('Signup: User created in auth, creating profile:', authData.user.id);
 
     // Create profile in KV store
     const profileData = {
@@ -100,7 +105,29 @@ app.post("/make-server-0b1f4071/auth/signup", async (c) => {
       updated_at: new Date().toISOString(),
     };
 
-    await kv.set(`profile:${authData.user.id}`, profileData);
+    // Try with db_helper first (more reliable schema configuration)
+    try {
+      console.log('Signup: Attempting to save profile with db_helper');
+      await dbHelper.setKV(`profile:${authData.user.id}`, profileData);
+      console.log('Signup: Profile saved successfully with db_helper');
+    } catch (dbError) {
+      console.error('Signup: db_helper failed, trying kv_store:', dbError);
+      // Fallback to original kv_store
+      try {
+        await kv.set(`profile:${authData.user.id}`, profileData);
+        console.log('Signup: Profile saved successfully with kv_store');
+      } catch (kvError) {
+        console.error('Signup: Both methods failed:', kvError);
+        // Clean up the auth user if profile creation fails
+        try {
+          await supabase.auth.admin.deleteUser(authData.user.id);
+          console.log('Signup: Cleaned up auth user after profile creation failure');
+        } catch (cleanupError) {
+          console.error('Signup: Failed to cleanup auth user:', cleanupError);
+        }
+        return c.json({ error: 'Failed to create user profile. Please try again.' }, 500);
+      }
+    }
 
     console.log('User signed up successfully:', authData.user.id);
     return c.json({ 
@@ -113,6 +140,69 @@ app.post("/make-server-0b1f4071/auth/signup", async (c) => {
   } catch (error) {
     console.error('Unexpected error during signup:', error);
     return c.json({ error: 'An unexpected error occurred during signup' }, 500);
+  }
+});
+
+// Create user profile endpoint (for OAuth users)
+app.post("/make-server-0b1f4071/profile", async (c) => {
+  try {
+    const authHeader = c.req.header('Authorization');
+    
+    // Verify user is authenticated
+    const user = await getAuthenticatedUser(authHeader);
+    if (!user) {
+      return c.json({ error: 'Unauthorized' }, 401);
+    }
+
+    const body = await c.req.json();
+    const { userId, email, firstName, lastName, fullName } = body;
+
+    // Ensure the authenticated user is creating their own profile
+    if (user.id !== userId) {
+      return c.json({ error: 'Unauthorized - can only create your own profile' }, 403);
+    }
+
+    // Check if profile already exists
+    const existingProfile = await kv.get(`profile:${userId}`);
+    if (existingProfile) {
+      console.log('Profile already exists for user:', userId);
+      return c.json({ success: true, profile: existingProfile });
+    }
+
+    console.log('Creating profile for OAuth user:', userId);
+
+    // Create profile data
+    const profileData = {
+      id: userId,
+      email: email,
+      full_name: fullName || `${firstName} ${lastName}`.trim(),
+      email_verified: true,
+      phone_verified: false,
+      total_trips: 0,
+      trips_as_driver: 0,
+      trips_as_passenger: 0,
+      rating_as_driver: 0.0,
+      rating_as_passenger: 0.0,
+      total_ratings_received: 0,
+      smoking_allowed: false,
+      pets_allowed: false,
+      music_allowed: true,
+      language: 'en',
+      currency: 'AED',
+      notification_enabled: true,
+      location_sharing_enabled: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    // Save profile to KV store
+    await kv.set(`profile:${userId}`, profileData);
+    console.log('Profile created successfully for OAuth user:', userId);
+
+    return c.json({ success: true, profile: profileData });
+  } catch (error) {
+    console.error('Error creating profile:', error);
+    return c.json({ error: 'Failed to create profile' }, 500);
   }
 });
 
@@ -598,6 +688,34 @@ app.get("/make-server-0b1f4071/messages/conversation/:userId1/:userId2", async (
   }
 });
 
+// Get all messages for user
+app.get("/make-server-0b1f4071/messages/user/:userId", async (c) => {
+  try {
+    const authHeader = c.req.header('Authorization');
+    const user = await getAuthenticatedUser(authHeader);
+    if (!user) return c.json({ error: 'Unauthorized' }, 401);
+
+    const userId = c.req.param('userId');
+    if (user.id !== userId) {
+      return c.json({ error: 'Unauthorized' }, 403);
+    }
+
+    const allMessages = await kv.getByPrefix('message:');
+    const userMessages = allMessages.filter((msg: any) => 
+      msg.sender_id === userId || msg.recipient_id === userId
+    );
+    
+    userMessages.sort((a: any, b: any) => 
+      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+
+    return c.json({ messages: userMessages });
+  } catch (error) {
+    console.error('Error fetching user messages:', error);
+    return c.json({ error: 'Failed to fetch user messages' }, 500);
+  }
+});
+
 // ==================== NOTIFICATIONS ====================
 
 // Get user notifications
@@ -904,33 +1022,7 @@ app.post("/make-server-0b1f4071/emergency-contacts/:userId", async (c) => {
   }
 });
 
-// Get all messages for user
-app.get("/make-server-0b1f4071/messages/user/:userId", async (c) => {
-  try {
-    const authHeader = c.req.header('Authorization');
-    const user = await getAuthenticatedUser(authHeader);
-    if (!user) return c.json({ error: 'Unauthorized' }, 401);
-
-    const userId = c.req.param('userId');
-    if (user.id !== userId) {
-      return c.json({ error: 'Unauthorized' }, 403);
-    }
-
-    const allMessages = await kv.getByPrefix('message:');
-    const userMessages = allMessages.filter((msg: any) => 
-      msg.sender_id === userId || msg.recipient_id === userId
-    );
-    
-    userMessages.sort((a: any, b: any) => 
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
-
-    return c.json({ messages: userMessages });
-  } catch (error) {
-    console.error('Error fetching user messages:', error);
-    return c.json({ error: 'Failed to fetch user messages' }, 500);
-  }
-});
+// ==================== TRIPS CREATED BY USER ====================
 
 // Get trips created by user (driver)
 app.get("/make-server-0b1f4071/trips/user/:userId", async (c) => {
@@ -1189,255 +1281,387 @@ app.post("/make-server-0b1f4071/payments/process", async (c) => {
   }
 });
 
-// ==================== STRIPE PAYMENT INTEGRATION ====================
+// ==================== ADMIN: LAUNCH METRICS ====================
 
-// Create Payment Intent
-app.post("/make-server-0b1f4071/stripe/create-payment-intent", async (c) => {
+// Get launch metrics for control dashboard
+app.get("/make-server-0b1f4071/admin/launch-metrics", async (c) => {
   try {
     const authHeader = c.req.header('Authorization');
     const user = await getAuthenticatedUser(authHeader);
-    if (!user) return c.json({ error: 'Unauthorized' }, 401);
-
-    if (!stripe) {
-      return c.json({ error: 'Stripe not configured' }, 503);
-    }
-
-    const { amount, currency, description, metadata } = await c.req.json();
-
-    const paymentIntent = await stripe.paymentIntents.create({
-      amount, // Already in smallest unit (fils)
-      currency: currency || 'aed',
-      description,
-      metadata: {
-        user_id: user.id,
-        ...metadata,
-      },
-    });
-
-    return c.json({
-      clientSecret: paymentIntent.client_secret,
-      paymentIntentId: paymentIntent.id,
-    });
-  } catch (error) {
-    console.error('Error creating payment intent:', error);
-    return c.json({ error: 'Failed to create payment intent' }, 500);
-  }
-});
-
-// Create Setup Intent (for saving cards)
-app.post("/make-server-0b1f4071/stripe/create-setup-intent", async (c) => {
-  try {
-    const authHeader = c.req.header('Authorization');
-    const user = await getAuthenticatedUser(authHeader);
-    if (!user) return c.json({ error: 'Unauthorized' }, 401);
-
-    if (!stripe) {
-      return c.json({ error: 'Stripe not configured' }, 503);
-    }
-
-    // Get or create Stripe customer
-    let customerId = await kv.get(`stripe_customer:${user.id}`);
     
-    if (!customerId) {
-      const profile = await kv.get(`profile:${user.id}`);
-      const customer = await stripe.customers.create({
-        email: profile?.email || user.email,
-        metadata: { user_id: user.id },
-      });
-      customerId = customer.id;
-      await kv.set(`stripe_customer:${user.id}`, customerId);
-    }
+    // Admin check (optional - can make public for demo)
+    // if (!user || !await isAdminUser(user.id)) {
+    //   return c.json({ error: 'Unauthorized' }, 403);
+    // }
 
-    const setupIntent = await stripe.setupIntents.create({
-      customer: customerId as string,
-      payment_method_types: ['card'],
-    });
-
-    return c.json({
-      clientSecret: setupIntent.client_secret,
-    });
-  } catch (error) {
-    console.error('Error creating setup intent:', error);
-    return c.json({ error: 'Failed to create setup intent' }, 500);
-  }
-});
-
-// Get Payment Methods
-app.get("/make-server-0b1f4071/stripe/payment-methods", async (c) => {
-  try {
-    const authHeader = c.req.header('Authorization');
-    const user = await getAuthenticatedUser(authHeader);
-    if (!user) return c.json({ error: 'Unauthorized' }, 401);
-
-    if (!stripe) {
-      return c.json({ error: 'Stripe not configured' }, 503);
-    }
-
-    const customerId = await kv.get(`stripe_customer:${user.id}`);
-    
-    if (!customerId) {
-      return c.json([]);
-    }
-
-    const paymentMethods = await stripe.paymentMethods.list({
-      customer: customerId as string,
-      type: 'card',
-    });
-
-    return c.json(paymentMethods.data.map(pm => ({
-      id: pm.id,
-      brand: pm.card?.brand,
-      last4: pm.card?.last4,
-      expMonth: pm.card?.exp_month,
-      expYear: pm.card?.exp_year,
-    })));
-  } catch (error) {
-    console.error('Error fetching payment methods:', error);
-    return c.json({ error: 'Failed to fetch payment methods' }, 500);
-  }
-});
-
-// Delete Payment Method
-app.delete("/make-server-0b1f4071/stripe/payment-methods/:paymentMethodId", async (c) => {
-  try {
-    const authHeader = c.req.header('Authorization');
-    const user = await getAuthenticatedUser(authHeader);
-    if (!user) return c.json({ error: 'Unauthorized' }, 401);
-
-    if (!stripe) {
-      return c.json({ error: 'Stripe not configured' }, 503);
-    }
-
-    const paymentMethodId = c.req.param('paymentMethodId');
-    await stripe.paymentMethods.detach(paymentMethodId);
-
-    return c.json({ success: true });
-  } catch (error) {
-    console.error('Error deleting payment method:', error);
-    return c.json({ error: 'Failed to delete payment method' }, 500);
-  }
-});
-
-// ==================== SEED DATA & ADMIN ====================
-
-// RLS Policy Documentation
-// ------------------------
-// Since we are using a KV store without native SQL RLS, we enforce Row Level Security
-// via application logic in each endpoint.
-// 
-// Policy 1: specific_user_only
-// - Applied to: /profile/:userId, /wallet/:userId, /notifications/:userId, /messages/user/:userId
-// - Logic: request.auth.uid === params.userId
-//
-// Policy 2: authenticated_only
-// - Applied to: /trips (create), /bookings (create), /reviews (create)
-// - Logic: !!request.auth.uid
-//
-// Policy 3: resource_owner_only
-// - Applied to: /trips/:tripId (update/delete), /bookings/:bookingId (update)
-// - Logic: resource.owner_id === request.auth.uid
-//
-// Policy 4: public_read
-// - Applied to: /trips/search, /reviews/:userId
-// - Logic: Allow all (data is public)
-
-// Seed Database with Sample Data
-app.post("/make-server-0b1f4071/admin/seed", async (c) => {
-  try {
-    // Basic protection: Ensure some auth header exists, though for seeding we might be lenient in dev
-    // Ideally, check for a specific admin key or just allow for demo purposes
-    
-    const drivers = [
-      { id: 'seed_driver_1', email: 'driver1@wassel.com', name: 'Mohammed Al-Fayed', car: 'Toyota Camry', rating: 4.9 },
-      { id: 'seed_driver_2', email: 'driver2@wassel.com', name: 'Layla Mahmoud', car: 'Nissan Patrol', rating: 4.7 },
-      { id: 'seed_driver_3', email: 'driver3@wassel.com', name: 'Omar Khaled', car: 'Hyundai Tucson', rating: 4.5 }
-    ];
-
-    const passengers = [
-      { id: 'seed_pass_1', email: 'pass1@wassel.com', name: 'John Smith', rating: 4.8 },
-      { id: 'seed_pass_2', email: 'pass2@wassel.com', name: 'Sarah Jones', rating: 5.0 }
-    ];
-
-    // 1. Create Profiles
-    for (const d of drivers) {
-      await kv.set(`profile:${d.id}`, {
-        id: d.id,
-        email: d.email,
-        full_name: d.name,
-        is_driver: true,
-        rating_as_driver: d.rating,
-        rating_as_passenger: 5.0,
-        trips_as_driver: 10 + Math.floor(Math.random() * 50),
-        total_earned: 1500 + Math.floor(Math.random() * 5000),
-        wallet_balance: 250,
-        verified: true,
-        created_at: new Date().toISOString()
-      });
-    }
-
-    for (const p of passengers) {
-      await kv.set(`profile:${p.id}`, {
-        id: p.id,
-        email: p.email,
-        full_name: p.name,
-        is_driver: false,
-        rating_as_passenger: p.rating,
-        rating_as_driver: 0,
-        trips_as_passenger: 5 + Math.floor(Math.random() * 20),
-        wallet_balance: 100,
-        verified: true,
-        created_at: new Date().toISOString()
-      });
-    }
-
-    // 2. Create Trips (Today, Tomorrow, Next Week)
-    const routes = [
-      { from: 'Dubai Marina', to: 'Abu Dhabi Mall', dist: 110 },
-      { from: 'Downtown Dubai', to: 'Sharjah City Center', dist: 30 },
-      { from: 'JVC', to: 'Dubai Airport (DXB)', dist: 35 },
-      { from: 'Abu Dhabi', to: 'Al Ain', dist: 150 }
-    ];
-
-    let tripCount = 0;
+    // Calculate date ranges
     const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const weekAgo = new Date(today);
+    weekAgo.setDate(weekAgo.getDate() - 7);
+    const monthAgo = new Date(today);
+    monthAgo.setMonth(monthAgo.getMonth() - 1);
 
-    for (const d of drivers) {
-      for (let i = 0; i < 3; i++) {
-        const route = routes[Math.floor(Math.random() * routes.length)];
-        const date = new Date(now);
-        date.setDate(date.getDate() + i); // Today, Tomorrow, Day after
-        
-        const tripId = `trip:seed:${d.id}:${i}`;
-        const price = Math.floor(20 + (route.dist * 0.3)); // Rough pricing logic
+    // Get all profiles
+    const allProfiles = await kv.getByPrefix('profile:');
+    
+    // Separate riders and drivers (drivers have completed at least one trip as driver)
+    const drivers = allProfiles.filter((p: any) => p.trips_as_driver > 0);
+    const riders = allProfiles.filter((p: any) => p.trips_as_passenger > 0 || p.trips_as_driver === 0);
 
-        await kv.set(tripId, {
-          id: tripId,
-          driver_id: d.id,
-          from: route.from,
-          to: route.to,
-          departure_date: date.toISOString().split('T')[0],
-          departure_time: `${10 + Math.floor(Math.random() * 8)}:00`, // Between 10:00 and 18:00
-          available_seats: 1 + Math.floor(Math.random() * 3),
-          price_per_seat: price,
-          status: 'published',
-          car_model: d.car,
-          allow_packages: true,
-          description: `Regular commute from ${route.from}. Comfortable ride.`,
-          bookings: [],
-          created_at: new Date().toISOString()
-        });
-        tripCount++;
-      }
-    }
+    // Get today's new signups
+    const newRidersToday = allProfiles.filter((p: any) => {
+      const created = new Date(p.created_at);
+      return created >= today;
+    }).length;
 
-    return c.json({ 
-      success: true, 
-      message: `Database seeded with ${drivers.length} drivers, ${passengers.length} passengers, and ${tripCount} trips.` 
+    const newDriversToday = drivers.filter((d: any) => {
+      const created = new Date(d.created_at);
+      return created >= today;
+    }).length;
+
+    // Get all trips
+    const allTrips = await kv.getByPrefix('trip:');
+    const completedTrips = allTrips.filter((t: any) => t.status === 'completed');
+    
+    // Today's trips
+    const tripsToday = completedTrips.filter((t: any) => {
+      const created = new Date(t.created_at);
+      return created >= today;
     });
 
+    // Weekly trips
+    const weeklyTrips = completedTrips.filter((t: any) => {
+      const created = new Date(t.created_at);
+      return created >= weekAgo;
+    });
+
+    // Calculate GMV and revenue
+    let totalGMV = 0;
+    let revenueToday = 0;
+    let driverPayouts = 0;
+    let totalRevenue = 0;
+
+    completedTrips.forEach((trip: any) => {
+      const tripRevenue = trip.price_per_seat * (trip.total_seats - trip.available_seats);
+      totalGMV += tripRevenue;
+      totalRevenue += tripRevenue * 0.15; // 15% platform commission
+      driverPayouts += tripRevenue * 0.85; // 85% to driver
+    });
+
+    tripsToday.forEach((trip: any) => {
+      const tripRevenue = trip.price_per_seat * (trip.total_seats - trip.available_seats);
+      revenueToday += tripRevenue;
+    });
+
+    // Calculate avg trip value
+    const avgTripValue = completedTrips.length > 0 
+      ? totalGMV / completedTrips.length 
+      : 0;
+
+    // Calculate repeat rate (users with 2+ trips)
+    const usersWithMultipleTrips = allProfiles.filter((p: any) => 
+      (p.trips_as_passenger + p.trips_as_driver) >= 2
+    ).length;
+    const repeatRate = allProfiles.length > 0 
+      ? (usersWithMultipleTrips / allProfiles.length) * 100 
+      : 0;
+
+    // Calculate NPS (simplified - based on average ratings)
+    const avgRating = allProfiles.reduce((sum: number, p: any) => {
+      const rating = (p.rating_as_driver + p.rating_as_passenger) / 2;
+      return sum + (rating || 0);
+    }, 0) / (allProfiles.length || 1);
+    const nps = ((avgRating - 3) / 2) * 100; // Convert 0-5 to NPS-like 0-100
+
+    // Online drivers (mock - would need real-time tracking)
+    const onlineDrivers = Math.floor(drivers.length * 0.6); // Assume 60% online
+
+    // Active trips (mock)
+    const activeTrips = allTrips.filter((t: any) => 
+      t.status === 'in_progress' || t.status === 'accepted'
+    ).length;
+
+    // Cancellation rate
+    const cancelledTrips = allTrips.filter((t: any) => t.status === 'cancelled').length;
+    const cancellationRate = allTrips.length > 0 
+      ? (cancelledTrips / allTrips.length) * 100 
+      : 0;
+
+    // Get promo spending from KV store
+    const promoRecords = await kv.getByPrefix('promo_usage:');
+    const promoSpending = promoRecords.reduce((sum: number, promo: any) => 
+      sum + (promo.amount || 0), 0
+    );
+
+    // Calculate net revenue
+    const netRevenue = totalRevenue - promoSpending;
+
+    // Growth rates (simplified - compare to previous week)
+    const previousWeekStart = new Date(weekAgo);
+    previousWeekStart.setDate(previousWeekStart.getDate() - 7);
+    
+    const previousWeekRiders = riders.filter((r: any) => {
+      const created = new Date(r.created_at);
+      return created >= previousWeekStart && created < weekAgo;
+    }).length;
+
+    const thisWeekRiders = riders.filter((r: any) => {
+      const created = new Date(r.created_at);
+      return created >= weekAgo;
+    }).length;
+
+    const ridersGrowthRate = previousWeekRiders > 0
+      ? ((thisWeekRiders - previousWeekRiders) / previousWeekRiders) * 100
+      : 100;
+
+    // Cohort analysis (simplified)
+    const week1Users = allProfiles.filter((p: any) => {
+      const created = new Date(p.created_at);
+      const daysSince = Math.floor((now.getTime() - created.getTime()) / (1000 * 60 * 60 * 24));
+      return daysSince >= 21 && daysSince < 28;
+    });
+
+    const week1Retention = week1Users.length > 0
+      ? (week1Users.filter((u: any) => (u.trips_as_passenger + u.trips_as_driver) >= 2).length / week1Users.length) * 100
+      : 0;
+
+    const week2Users = allProfiles.filter((p: any) => {
+      const created = new Date(p.created_at);
+      const daysSince = Math.floor((now.getTime() - created.getTime()) / (1000 * 60 * 60 * 24));
+      return daysSince >= 14 && daysSince < 21;
+    });
+
+    const week2Retention = week2Users.length > 0
+      ? (week2Users.filter((u: any) => (u.trips_as_passenger + u.trips_as_driver) >= 2).length / week2Users.length) * 100
+      : 0;
+
+    const week3Users = allProfiles.filter((p: any) => {
+      const created = new Date(p.created_at);
+      const daysSince = Math.floor((now.getTime() - created.getTime()) / (1000 * 60 * 60 * 24));
+      return daysSince >= 7 && daysSince < 14;
+    });
+
+    const week3Retention = week3Users.length > 0
+      ? (week3Users.filter((u: any) => (u.trips_as_passenger + u.trips_as_driver) >= 2).length / week3Users.length) * 100
+      : 0;
+
+    const metrics = {
+      // Primary Goals
+      totalRiders: riders.length,
+      totalDrivers: drivers.length,
+      weeklyTrips: weeklyTrips.length,
+      gmv: totalGMV,
+      repeatRate: repeatRate,
+      nps: Math.round(nps),
+      
+      // Today's Activity
+      tripsToday: tripsToday.length,
+      newRidersToday: newRidersToday,
+      newDriversToday: newDriversToday,
+      revenueToday: revenueToday,
+      avgTripValue: avgTripValue,
+      
+      // Trends
+      ridersGrowthRate: ridersGrowthRate,
+      driversGrowthRate: 0, // Would need historical data
+      tripsGrowthRate: 0, // Would need historical data
+      
+      // Operational
+      onlineDrivers: onlineDrivers,
+      activeTrips: activeTrips,
+      cancellationRate: cancellationRate,
+      avgResponseTime: 45, // Mock - would need real tracking
+      
+      // Financial
+      totalRevenue: totalRevenue,
+      promoSpending: promoSpending,
+      driverPayouts: driverPayouts,
+      netRevenue: netRevenue,
+      
+      // Cohort Analysis
+      week1Retention: week1Retention,
+      week2Retention: week2Retention,
+      week3Retention: week3Retention,
+      
+      // Last Updated
+      lastUpdated: new Date().toISOString(),
+    };
+
+    console.log('Launch metrics calculated:', {
+      riders: metrics.totalRiders,
+      drivers: metrics.totalDrivers,
+      trips: metrics.weeklyTrips
+    });
+
+    return c.json({ metrics });
   } catch (error) {
-    console.error('Seeding error:', error);
-    return c.json({ error: 'Failed to seed database' }, 500);
+    console.error('Error calculating launch metrics:', error);
+    return c.json({ error: 'Failed to calculate metrics' }, 500);
+  }
+});
+
+// Get today's signup count (for rate limiting)
+app.get("/make-server-0b1f4071/signups/today-count", async (c) => {
+  try {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const allProfiles = await kv.getByPrefix('profile:');
+    const todaySignups = allProfiles.filter((p: any) => {
+      const created = new Date(p.created_at);
+      return created >= today;
+    });
+
+    return c.json({ count: todaySignups.length });
+  } catch (error) {
+    console.error('Error counting signups:', error);
+    return c.json({ error: 'Failed to count signups' }, 500);
+  }
+});
+
+// ==================== NPS SURVEYS ====================
+
+// Submit NPS survey
+app.post("/make-server-0b1f4071/nps/submit", async (c) => {
+  try {
+    const authHeader = c.req.header('Authorization');
+    const user = await getAuthenticatedUser(authHeader);
+    if (!user) return c.json({ error: 'Unauthorized' }, 401);
+
+    const { trip_id, score, reason } = await c.req.json();
+
+    if (score === undefined || score === null || score < 0 || score > 10) {
+      return c.json({ error: 'Invalid score. Must be 0-10.' }, 400);
+    }
+
+    // Determine category
+    let category: 'promoter' | 'passive' | 'detractor';
+    if (score >= 9) category = 'promoter';
+    else if (score >= 7) category = 'passive';
+    else category = 'detractor';
+
+    const npsId = `nps:${Date.now()}:${user.id}`;
+    const npsRecord = {
+      id: npsId,
+      user_id: user.id,
+      trip_id,
+      score,
+      category,
+      reason: reason || '',
+      created_at: new Date().toISOString(),
+    };
+
+    await kv.set(npsId, npsRecord);
+
+    // If detractor (score < 7), create support ticket for follow-up
+    if (score < 7) {
+      const ticketId = `support_ticket:${Date.now()}:${user.id}`;
+      await kv.set(ticketId, {
+        id: ticketId,
+        user_id: user.id,
+        trip_id,
+        type: 'low_nps',
+        priority: 'high',
+        status: 'open',
+        description: `User gave NPS score of ${score}. Reason: ${reason || 'Not provided'}`,
+        created_at: new Date().toISOString(),
+      });
+
+      // Notify admin
+      const adminNotificationId = `notification:${Date.now()}:admin`;
+      await kv.set(adminNotificationId, {
+        id: adminNotificationId,
+        user_id: 'admin',
+        type: 'low_nps_alert',
+        title: `Low NPS Score: ${score}/10`,
+        message: `User ${user.email} gave a low score. Immediate follow-up needed.`,
+        data: { nps_id: npsId, ticket_id: ticketId, user_id: user.id },
+        read: false,
+        created_at: new Date().toISOString(),
+      });
+    }
+
+    console.log(`NPS survey submitted: ${score}/10 by user ${user.id}`);
+
+    return c.json({ success: true, nps: npsRecord });
+  } catch (error) {
+    console.error('Error submitting NPS survey:', error);
+    return c.json({ error: 'Failed to submit NPS survey' }, 500);
+  }
+});
+
+// Get NPS statistics
+app.get("/make-server-0b1f4071/nps/stats", async (c) => {
+  try {
+    const authHeader = c.req.header('Authorization');
+    const user = await getAuthenticatedUser(authHeader);
+    
+    // Optional: Check if admin for full stats
+    // For now, allow anyone to see aggregate stats
+
+    const allNPS = await kv.getByPrefix('nps:');
+
+    if (allNPS.length === 0) {
+      return c.json({
+        total_responses: 0,
+        nps_score: 0,
+        promoters: 0,
+        passives: 0,
+        detractors: 0,
+      });
+    }
+
+    const promoters = allNPS.filter((n: any) => n.category === 'promoter').length;
+    const passives = allNPS.filter((n: any) => n.category === 'passive').length;
+    const detractors = allNPS.filter((n: any) => n.category === 'detractor').length;
+    const total = allNPS.length;
+
+    // NPS Score = (% Promoters - % Detractors)
+    const npsScore = Math.round(((promoters - detractors) / total) * 100);
+
+    const avgScore = allNPS.reduce((sum: number, n: any) => sum + n.score, 0) / total;
+
+    return c.json({
+      total_responses: total,
+      nps_score: npsScore,
+      promoters,
+      passives,
+      detractors,
+      promoter_percentage: Math.round((promoters / total) * 100),
+      passive_percentage: Math.round((passives / total) * 100),
+      detractor_percentage: Math.round((detractors / total) * 100),
+      average_score: avgScore.toFixed(1),
+    });
+  } catch (error) {
+    console.error('Error fetching NPS stats:', error);
+    return c.json({ error: 'Failed to fetch NPS stats' }, 500);
+  }
+});
+
+// Get user's NPS history
+app.get("/make-server-0b1f4071/nps/user/:userId", async (c) => {
+  try {
+    const authHeader = c.req.header('Authorization');
+    const user = await getAuthenticatedUser(authHeader);
+    if (!user) return c.json({ error: 'Unauthorized' }, 401);
+
+    const userId = c.req.param('userId');
+    if (user.id !== userId) {
+      return c.json({ error: 'Unauthorized' }, 403);
+    }
+
+    const allNPS = await kv.getByPrefix('nps:');
+    const userNPS = allNPS.filter((n: any) => n.user_id === userId);
+
+    userNPS.sort((a: any, b: any) => 
+      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+
+    return c.json({ nps_surveys: userNPS });
+  } catch (error) {
+    console.error('Error fetching user NPS:', error);
+    return c.json({ error: 'Failed to fetch NPS history' }, 500);
   }
 });
 

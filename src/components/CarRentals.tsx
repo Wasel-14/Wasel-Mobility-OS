@@ -1,5 +1,6 @@
 /**
- * Car Rentals Service - Flexible hourly/daily rentals with vehicle selection
+ * Car Rentals Service - Chauffeur-Driven Hourly/Daily Rentals
+ * Professional drivers included with every rental
  */
 
 import { useState } from 'react';
@@ -147,10 +148,10 @@ export function CarRentals() {
           </motion.div>
           
           <h1 className="text-4xl md:text-5xl font-bold mb-4">
-            Rent Your Perfect Ride
+            Professional Chauffeur Service
           </h1>
           <p className="text-xl opacity-90 max-w-2xl">
-            Flexible hourly and daily rentals. No hidden fees. Drive away in minutes.
+            Premium vehicles with professional drivers. Hourly & daily rentals. Fully insured.
           </p>
         </div>
 

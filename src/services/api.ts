@@ -29,21 +29,79 @@ async function getAuthDetails() {
 
 export const authAPI = {
   async signUp(email: string, password: string, firstName: string, lastName: string, phone: string) {
-    const response = await fetch(`${API_URL}/auth/signup`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${publicAnonKey}`
-      },
-      body: JSON.stringify({ email, password, fullName: `${firstName} ${lastName}` })
-    });
+    try {
+      console.log('authAPI.signUp: Sending request to server');
+      
+      const response = await fetch(`${API_URL}/auth/signup`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${publicAnonKey}`
+        },
+        body: JSON.stringify({ email, password, fullName: `${firstName} ${lastName}` })
+      });
 
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Signup failed');
+      console.log('authAPI.signUp: Response status:', response.status);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        console.error('authAPI.signUp: Server error:', errorData);
+        throw new Error(errorData.error || `Server error: ${response.status}`);
+      }
+
+      const result = await response.json();
+      console.log('authAPI.signUp: Success response received');
+      return result;
+    } catch (error) {
+      console.error('authAPI.signUp: Exception caught:', error);
+      
+      // Provide more specific error messages
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        throw new Error('Network error: Unable to connect to server. Please check your internet connection.');
+      }
+      
+      // Re-throw the error with message intact
+      throw error;
     }
+  },
 
-    return await response.json();
+  async createProfile(userId: string, email: string, firstName: string, lastName: string) {
+    try {
+      console.log('authAPI.createProfile: Creating profile for OAuth user');
+      
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        throw new Error('Not authenticated');
+      }
+      
+      const response = await fetch(`${API_URL}/profile`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({ 
+          userId, 
+          email, 
+          firstName, 
+          lastName,
+          fullName: `${firstName} ${lastName}`.trim()
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        console.error('authAPI.createProfile: Server error:', errorData);
+        throw new Error(errorData.error || `Failed to create profile: ${response.status}`);
+      }
+
+      const result = await response.json();
+      console.log('authAPI.createProfile: Profile created successfully');
+      return result;
+    } catch (error) {
+      console.error('authAPI.createProfile: Exception caught:', error);
+      throw error;
+    }
   },
 
   async signIn(email: string, password: string) {

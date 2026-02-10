@@ -390,7 +390,12 @@ When creating new components:
 
 ## Resources
 
-- **Logo Asset**: `figma:asset/1ccf434105a811706fd618a3b652ae052ecf47e1.png`
+- **Logo System**: Three-tier brand system (detailed, simplified, wordmark)
+  - Detailed Logo: `figma:asset/da4c8919d9f7e71040fd3a758750497a3de5b913.png`
+  - Simplified Icon: `/components/SimplifiedIcon.tsx`
+  - Wordmark: `/components/Wordmark.tsx`
+- **Brand System Guide**: [BRAND_SYSTEM.md](./BRAND_SYSTEM.md)
+- **Implementation Summary**: [BRAND_SYSTEM_COMPLETE.md](./BRAND_SYSTEM_COMPLETE.md)
 - **Color Palette**: See [color-palette-image]
 - **Logo Guidelines**: [LOGO_GUIDELINES.md](./LOGO_GUIDELINES.md)
 - **UI Components**: `/components/ui/` (Shadcn)
