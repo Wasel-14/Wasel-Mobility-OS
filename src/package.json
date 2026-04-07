@@ -50,7 +50,7 @@
     "@stripe/react-stripe-js": "^2.4.0",
     "@sentry/react": "^7.99.0",
     "@sentry/tracing": "^7.99.0",
-    "firebase": "^10.7.2"
+    "firebase": "^12.11.0"
   },
   "devDependencies": {
     "@types/react": "^18.2.43",
@@ -60,13 +60,13 @@
     "@typescript-eslint/parser": "^6.14.0",
     "@vitejs/plugin-react": "^4.2.1",
     "@vitest/ui": "^1.0.4",
-    "vite": "^5.0.8",
+    "vite": "^8.0.5",
     "typescript": "^5.2.2",
     "eslint": "^8.55.0",
     "eslint-plugin-react-hooks": "^4.6.0",
     "eslint-plugin-react-refresh": "^0.4.5",
     "prettier": "^3.1.1",
-    "vitest": "^1.0.4",
+    "vitest": "^4.1.2",
     "jsdom": "^23.0.1",
     "@testing-library/react": "^14.1.2",
     "@testing-library/jest-dom": "^6.1.5",
